@@ -1,0 +1,14 @@
+{
+  "nodeModulesDir": "manual",
+  "tasks": {
+    "dev": "deno run --watch --allow-net --allow-read --allow-env --env-file=.env src/main.ts",
+    "start": "deno run --allow-net --allow-read --allow-env --env-file=.env src/main.ts",
+    "seed:fonts": "deno run --allow-net --allow-read --allow-env --env-file=.env scripts/seed-fonts-dades.ts"
+  },
+  "imports": {
+    "drizzle-orm": "npm:drizzle-orm@^0.36.4",
+    "hono": "jsr:@hono/hono@^4",
+    "drizzle-kit": "npm:drizzle-kit@^0.28",
+    "postgres": "npm:postgres@^3.4"
+  }
+}
