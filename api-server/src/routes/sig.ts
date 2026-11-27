@@ -5,6 +5,7 @@ import { Hono } from "hono";
 import { and, asc, eq, isNull, type SQL, sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { capes, elements } from "../db/schema-sig.ts";
+import { imatges } from "../db/schema.ts";
 
 const app = new Hono();
 
@@ -52,6 +53,35 @@ function parseOptionalId(
   if (typeof value === "string") {
     const id = parseId(value);
     return id === null ? { ok: false } : { ok: true, value: id };
+  }
+
+  return { ok: false };
+}
+
+// Converteix un valor opcional del cos a un booleà.
+function parseOptionalBoolean(
+  value: unknown,
+): { ok: true; value: boolean | undefined } | { ok: false } {
+  if (value === undefined) return { ok: true, value: undefined };
+  if (typeof value === "boolean") return { ok: true, value };
+  return { ok: false };
+}
+
+// Converteix un valor opcional del cos a un enter no negatiu.
+function parseOptionalOrdre(
+  value: unknown,
+): { ok: true; value: number | undefined } | { ok: false } {
+  if (value === undefined) return { ok: true, value: undefined };
+
+  const num = typeof value === "string" && value.trim() !== ""
+    ? Number(value)
+    : value;
+
+  if (
+    typeof num === "number" && Number.isInteger(num) && num >= 0 &&
+    num <= MAX_INT4
+  ) {
+    return { ok: true, value: num };
   }
 
   return { ok: false };
@@ -244,6 +274,7 @@ app.get("/elements", async (c) => {
     pareId: elements.pareId,
     categoria: elements.categoria,
     article: elements.article,
+    imatgePrincipalUrl: elements.imatgePrincipalUrl,
   };
   const columns = incloureGeometria
     ? {
@@ -285,6 +316,7 @@ app.get("/elements/:id", async (c) => {
       pareId: elements.pareId,
       categoria: elements.categoria,
       article: elements.article,
+      imatgePrincipalUrl: elements.imatgePrincipalUrl,
     })
     .from(elements)
     .where(eq(elements.id, id));
@@ -387,6 +419,20 @@ app.post("/elements", async (c) => {
   }
   if (article !== undefined) {
     values.article = article;
+  }
+
+  const imatgePrincipalUrl = readField(
+    body,
+    "imatgePrincipalUrl",
+    "imatge_principal_url",
+  );
+  if (!isOptionalText(imatgePrincipalUrl)) {
+    return c.json({
+      error: "El camp 'imatgePrincipalUrl' ha de ser un text o null",
+    }, 400);
+  }
+  if (imatgePrincipalUrl !== undefined) {
+    values.imatgePrincipalUrl = imatgePrincipalUrl;
   }
 
   const propietats = readField(body, "propietats");
@@ -531,6 +577,20 @@ app.patch("/elements/:id", async (c) => {
     updates.article = article;
   }
 
+  const imatgePrincipalUrl = readField(
+    body,
+    "imatgePrincipalUrl",
+    "imatge_principal_url",
+  );
+  if (imatgePrincipalUrl !== undefined) {
+    if (!isOptionalText(imatgePrincipalUrl)) {
+      return c.json({
+        error: "El camp 'imatgePrincipalUrl' ha de ser un text o null",
+      }, 400);
+    }
+    updates.imatgePrincipalUrl = imatgePrincipalUrl;
+  }
+
   const propietats = readField(body, "propietats");
   if (propietats !== undefined) {
     if (propietats === null) {
@@ -644,6 +704,172 @@ app.delete("/elements/:id", async (c) => {
     if (isForeignKeyViolation(err)) {
       return c.json({
         error: "No es pot esborrar l'element perquè té referències",
+      }, 409);
+    }
+    throw err;
+  }
+});
+
+// GET /api/sig/elements/:id/imatges — Llista la galeria d'un element
+app.get("/elements/:id/imatges", async (c) => {
+  const elementId = parseId(c.req.param("id"));
+  if (elementId === null) {
+    return c.json({ error: "ID invàlid" }, 400);
+  }
+
+  const [element] = await db
+    .select({ id: elements.id })
+    .from(elements)
+    .where(eq(elements.id, elementId));
+  if (!element) {
+    return c.json({ error: "Element no trobat" }, 404);
+  }
+
+  const galeria = await db
+    .select()
+    .from(imatges)
+    .where(eq(imatges.elementId, elementId))
+    .orderBy(asc(imatges.ordre), asc(imatges.id));
+
+  return c.json(galeria);
+});
+
+// POST /api/sig/elements/:id/imatges — Afegeix una imatge a la galeria
+app.post("/elements/:id/imatges", async (c) => {
+  const elementId = parseId(c.req.param("id"));
+  if (elementId === null) {
+    return c.json({ error: "ID invàlid" }, 400);
+  }
+
+  const body = (await c.req.json().catch(() => null)) as
+    | Record<string, unknown>
+    | null;
+
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return c.json({ error: "Cos de la petició invàlid" }, 400);
+  }
+
+  const url = readField(body, "url");
+  if (!isNonEmptyString(url)) {
+    return c.json({ error: "El camp 'url' és obligatori" }, 400);
+  }
+
+  const titol = readField(body, "titol");
+  if (!isOptionalText(titol)) {
+    return c.json({
+      error: "El camp 'titol' ha de ser un text o null",
+    }, 400);
+  }
+
+  const esPrincipalParsed = parseOptionalBoolean(
+    readField(body, "esPrincipal", "es_principal"),
+  );
+  if (!esPrincipalParsed.ok) {
+    return c.json({ error: "El camp 'esPrincipal' ha de ser un booleà" }, 400);
+  }
+
+  const ordreParsed = parseOptionalOrdre(readField(body, "ordre"));
+  if (!ordreParsed.ok) {
+    return c.json({
+      error: "El camp 'ordre' ha de ser un enter no negatiu",
+    }, 400);
+  }
+
+  const values: typeof imatges.$inferInsert = {
+    elementId,
+    url,
+    esPrincipal: esPrincipalParsed.value ?? false,
+    ordre: ordreParsed.value ?? 0,
+  };
+  if (titol !== undefined) values.titol = titol;
+
+  try {
+    const result = await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select({ id: elements.id })
+        .from(elements)
+        .where(eq(elements.id, elementId));
+      if (!existing) return { type: "not-found" } as const;
+
+      if (values.esPrincipal) {
+        await tx
+          .update(imatges)
+          .set({ esPrincipal: false })
+          .where(eq(imatges.elementId, elementId));
+        await tx
+          .update(elements)
+          .set({ imatgePrincipalUrl: url, updatedAt: new Date() })
+          .where(eq(elements.id, elementId));
+      }
+
+      const [imatge] = await tx.insert(imatges).values(values).returning();
+      return { type: "ok", imatge } as const;
+    });
+
+    if (result.type === "not-found") {
+      return c.json({ error: "Element no trobat" }, 404);
+    }
+
+    return c.json(result.imatge, 201);
+  } catch (err) {
+    if (isForeignKeyViolation(err)) {
+      return c.json({ error: "L'element indicat no existeix" }, 400);
+    }
+    throw err;
+  }
+});
+
+// DELETE /api/sig/imatges/:id — Esborra una imatge de la galeria
+app.delete("/imatges/:id", async (c) => {
+  const id = parseId(c.req.param("id"));
+  if (id === null) {
+    return c.json({ error: "ID invàlid" }, 400);
+  }
+
+  try {
+    const result = await db.transaction(async (tx) => {
+      const [imatge] = await tx
+        .select()
+        .from(imatges)
+        .where(eq(imatges.id, id));
+      if (!imatge) return { type: "not-found" } as const;
+
+      await tx.delete(imatges).where(eq(imatges.id, id));
+
+      const [element] = await tx
+        .select({ imatgePrincipalUrl: elements.imatgePrincipalUrl })
+        .from(elements)
+        .where(eq(elements.id, imatge.elementId));
+
+      if (element?.imatgePrincipalUrl === imatge.url) {
+        const [next] = await tx
+          .select({ url: imatges.url })
+          .from(imatges)
+          .where(eq(imatges.elementId, imatge.elementId))
+          .orderBy(asc(imatges.ordre), asc(imatges.id))
+          .limit(1);
+
+        await tx
+          .update(elements)
+          .set({
+            imatgePrincipalUrl: next?.url ?? null,
+            updatedAt: new Date(),
+          })
+          .where(eq(elements.id, imatge.elementId));
+      }
+
+      return { type: "ok", imatge } as const;
+    });
+
+    if (result.type === "not-found") {
+      return c.json({ error: "Imatge no trobada" }, 404);
+    }
+
+    return c.json({ message: "Imatge esborrada", imatge: result.imatge });
+  } catch (err) {
+    if (isForeignKeyViolation(err)) {
+      return c.json({
+        error: "No es pot esborrar la imatge perquè té referències",
       }, 409);
     }
     throw err;

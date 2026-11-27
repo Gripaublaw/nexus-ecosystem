@@ -29,6 +29,13 @@
       "when": 1795516342513,
       "tag": "0003_panoramic_obadiah_stane",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795621691450,
+      "tag": "0004_sudden_giant_man",
+      "breakpoints": true
     }
   ]
 }

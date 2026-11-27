@@ -9,6 +9,7 @@ import appsRouter from "./routes/apps.ts";
 import usuarisRouter from "./routes/usuaris.ts";
 import sigRouter from "./routes/sig.ts";
 import fontsDadesRouter from "./routes/fonts-dades.ts";
+import productesRouter from "./routes/productes.ts";
 
 const app = new Hono();
 
@@ -43,6 +44,7 @@ app.route("/api/apps", appsRouter);
 app.route("/api/usuaris", usuarisRouter);
 app.route("/api/sig", sigRouter);
 app.route("/api/fonts-dades", fontsDadesRouter);
+app.route("/api/productes", productesRouter);
 
 // Llegeix el port del .env
 const port = Number(Deno.env.get("PORT") ?? "8000");

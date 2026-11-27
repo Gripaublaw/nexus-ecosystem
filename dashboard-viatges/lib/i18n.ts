@@ -43,6 +43,10 @@ export const translations = {
   "nav.section.viatges": { ca: "Web de Viatges", en: "Travel Web" },
   "nav.openMenu": { ca: "Obre el menú", en: "Open menu" },
   "nav.closeMenu": { ca: "Tanca el menú", en: "Close menu" },
+  "nav.viewPublicWeb": {
+    ca: "Veure Web Pública",
+    en: "View public website",
+  },
 
   // ---- Header / account --------------------------------------------------
   "header.language": { ca: "Idioma", en: "Language" },
@@ -65,6 +69,7 @@ export const translations = {
   "action.edit": { ca: "Edita", en: "Edit" },
   "action.delete": { ca: "Elimina", en: "Delete" },
   "action.view": { ca: "Mostra", en: "View" },
+  "action.viewOnMap": { ca: "Veure al mapa", en: "View on map" },
   "action.save": { ca: "Desa els canvis", en: "Save changes" },
   "action.cancel": { ca: "Cancel·la", en: "Cancel" },
   "action.reset": { ca: "Restaura", en: "Reset" },
@@ -277,6 +282,19 @@ export const translations = {
   "planificador.title": { ca: "Planificador", en: "Planner" },
   "planificador.newRoute": { ca: "Nova Ruta", en: "New Route" },
   "planificador.draft": { ca: "Esborrany", en: "Draft" },
+  "planificador.viewMode": { ca: "Visualització", en: "View" },
+  "planificador.editing": { ca: "Editant", en: "Editing" },
+  "planificador.editRoute": { ca: "Editar Ruta", en: "Edit route" },
+  "planificador.viewModeHint": {
+    ca: "Consulta les rutes guardades o comença'n una de nova.",
+    en: "Browse saved routes or start a new one.",
+  },
+  "planificador.startRouteHint": {
+    ca:
+      "Activa el mode creació per donar nom a la ruta, escollir elements i dibuixar-ne la geometria.",
+    en:
+      "Switch to creation mode to name the route, pick elements and draw its geometry.",
+  },
   "planificador.intro": {
     ca: "Dona un nom a la ruta i prepara els elements que la formaran.",
     en: "Name the route and prepare the elements that will shape it.",
@@ -297,9 +315,46 @@ export const translations = {
     ca: "Elements de la ruta",
     en: "Route elements",
   },
+  "planificador.availableElements": {
+    ca: "Elements disponibles",
+    en: "Available elements",
+  },
+  "planificador.savedRoutes": {
+    ca: "Rutes Guardades",
+    en: "Saved routes",
+  },
+  "planificador.savedRoutesEmpty": {
+    ca: "Encara no hi ha rutes guardades.",
+    en: "No saved routes yet.",
+  },
+  "planificador.viewOnMap": {
+    ca: "Veure al mapa",
+    en: "View on map",
+  },
+  "planificador.viewPublicPage": {
+    ca: "Veure Fitxa Pública",
+    en: "View public page",
+  },
+  "planificador.selectedEmpty.title": {
+    ca: "Encara no has afegit cap element",
+    en: "You haven't added any elements yet",
+  },
+  "planificador.selectedEmpty.body": {
+    ca: "Selecciona elements de la llista de sota per construir la ruta.",
+    en: "Pick elements from the list below to build the route.",
+  },
+  "planificador.add": { ca: "Afegir", en: "Add" },
+  "planificador.added": { ca: "Afegit", en: "Added" },
+  "planificador.remove": { ca: "Treure", en: "Remove" },
+  "planificador.moveUp": { ca: "Pujar", en: "Move up" },
+  "planificador.moveDown": { ca: "Baixar", en: "Move down" },
   "planificador.searchPlaceholder": {
-    ca: "Cerca elements…",
-    en: "Search elements…",
+    ca: "Cerca per nom, codi o categoria…",
+    en: "Search by name, code or category…",
+  },
+  "planificador.noResults": {
+    ca: "Cap element coincideix amb la cerca.",
+    en: "No element matches your search.",
   },
   "planificador.emptyList.title": {
     ca: "Encara no hi ha elements",
@@ -309,10 +364,31 @@ export const translations = {
     ca: "Properament podràs cercar i afegir elements des d'aquest panell.",
     en: "Soon you will be able to search and add elements from this panel.",
   },
-  "planificador.save": { ca: "Guardar", en: "Save" },
+  "planificador.reset": { ca: "Nova Ruta", en: "New route" },
+  "planificador.save": { ca: "Guardar Ruta", en: "Save route" },
+  "planificador.saveChanges": {
+    ca: "Guardar canvis",
+    en: "Save changes",
+  },
   "planificador.saveHint": {
-    ca: "El desament s'activarà en la propera fase.",
-    en: "Saving will be enabled in the next phase.",
+    ca: "Crea un producte amb el nom, els elements i la geometria dibuixada.",
+    en: "Creates a product with the name, elements and drawn geometry.",
+  },
+  "planificador.productSaved": {
+    ca: "Ruta guardada correctament.",
+    en: "Route saved successfully.",
+  },
+  "planificador.routeUpdated": {
+    ca: "Ruta actualitzada correctament.",
+    en: "Route updated successfully.",
+  },
+  "planificador.collapseSidebar": {
+    ca: "Amaga la barra lateral",
+    en: "Hide sidebar",
+  },
+  "planificador.expandSidebar": {
+    ca: "Mostra la barra lateral",
+    en: "Show sidebar",
   },
   "planificador.mapRegion": {
     ca: "Alt Empordà",

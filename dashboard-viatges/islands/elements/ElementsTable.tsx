@@ -24,7 +24,7 @@ import { Modal } from "../../components/Modal.tsx";
 import { Field, inputClass } from "../../components/FormField.tsx";
 import { locale } from "../state.ts";
 
-const ELEMENTS_PATH = "/elements";
+const ELEMENTS_PATH = "/admin/elements";
 
 export interface ElementsTableProps {
   initialRows: ElementRow[];
@@ -512,11 +512,23 @@ export default function ElementsTable(
             </td>
             <td class={`${CELL} text-right`}>
               <RowActions
+                viewLabel={t(current, "action.viewOnMap")}
                 editLabel={t(current, "action.edit")}
                 deleteLabel={t(current, "action.delete")}
                 busy={busyCell}
                 deleting={deletingId.value === row.id}
-                onEdit={() => void openEdit(row)}
+                onView={() => {
+                  globalThis.location.href =
+                    `/admin/planificador?element=${row.id}`;
+                }}
+                onEdit={() => {
+                  if (row.categoria === "producte") {
+                    globalThis.location.href =
+                      `/admin/planificador?element=${row.id}`;
+                    return;
+                  }
+                  void openEdit(row);
+                }}
                 onDelete={() => (confirmId.value = row.id)}
               />
             </td>

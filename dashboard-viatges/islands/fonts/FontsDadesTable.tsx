@@ -23,7 +23,7 @@ import { StatusBadge, type StatusTone } from "../../components/StatusBadge.tsx";
 import { Field, inputClass } from "../../components/FormField.tsx";
 import { locale } from "../state.ts";
 
-const FONTS_PATH = "/fonts";
+const FONTS_PATH = "/admin/fonts";
 const FORM_ID = "font-dada-form";
 const LINK_BUTTON =
   "inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-line bg-surface px-3.5 py-2 text-sm font-medium text-body transition-colors hover:border-brand/40 hover:bg-surface-2 focus-visible:outline-none";

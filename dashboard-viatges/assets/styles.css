@@ -10,50 +10,50 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-base: #1e1e2e;
-  --color-surface: #2a2a3e;
-  --color-surface-2: #23233a;
-  --color-overlay: #31314a;
-  --color-line: #3b3b55;
-  --color-scrim: rgb(12 12 24 / 0.6);
+  --color-base: #1a100a;
+  --color-surface: #26160d;
+  --color-surface-2: #1f120b;
+  --color-overlay: #352115;
+  --color-line: #4b2e1b;
+  --color-scrim: rgb(20 10 4 / 0.7);
 
-  --color-strong: #f4f4fb;
-  --color-body: #d6d6e6;
-  --color-muted: #a6a6c2;
-  --color-muted-2: #7e7e9c;
+  --color-strong: #fff7ed;
+  --color-body: #f3ddc3;
+  --color-muted: #d1ae8c;
+  --color-muted-2: #b18a66;
 
-  --color-brand: #8f8cf5;
-  --color-brand-strong: #7f7bf0;
-  --color-brand-soft: rgb(143 140 245 / 0.16);
-  --color-brand-ink: #c3c1ff;
-  --color-brand-contrast: #16162a;
+  --color-brand: #f59e0b;
+  --color-brand-strong: #ea580c;
+  --color-brand-soft: rgb(245 158 11 / 0.16);
+  --color-brand-ink: #fcd34d;
+  --color-brand-contrast: #2a1408;
 
-  --color-success: #4ad6a5;
-  --color-success-soft: rgb(74 214 165 / 0.14);
-  --color-success-ink: #7ee8c3;
+  --color-success: #84cc16;
+  --color-success-soft: rgb(132 204 22 / 0.14);
+  --color-success-ink: #bef264;
 
-  --color-warning: #f0b661;
-  --color-warning-soft: rgb(240 182 97 / 0.14);
-  --color-warning-ink: #f7cf95;
+  --color-warning: #eab308;
+  --color-warning-soft: rgb(234 179 8 / 0.14);
+  --color-warning-ink: #fde047;
 
-  --color-danger: #f2788f;
-  --color-danger-soft: rgb(242 120 143 / 0.14);
-  --color-danger-ink: #ff9fb0;
+  --color-danger: #f97316;
+  --color-danger-soft: rgb(249 115 22 / 0.14);
+  --color-danger-ink: #fdba74;
 
-  --color-hue-25: #f0b661;
-  --color-hue-25-ink: #f7cf95;
-  --color-hue-155: #4ad6a5;
-  --color-hue-155-ink: #7ee8c3;
-  --color-hue-190: #56c8e0;
-  --color-hue-190-ink: #8fdfef;
-  --color-hue-200: #6aa9f2;
-  --color-hue-200-ink: #a3c8f8;
-  --color-hue-235: #8f9bf5;
-  --color-hue-235-ink: #bcc3fb;
-  --color-hue-265: #a98cf5;
-  --color-hue-265-ink: #cbb9fb;
-  --color-hue-340: #f083a8;
-  --color-hue-340-ink: #f9aec6;
+  --color-hue-25: #f59e0b;
+  --color-hue-25-ink: #fde68a;
+  --color-hue-155: #84cc16;
+  --color-hue-155-ink: #bef264;
+  --color-hue-190: #14b8a6;
+  --color-hue-190-ink: #5eead4;
+  --color-hue-200: #f97316;
+  --color-hue-200-ink: #fdba74;
+  --color-hue-235: #ea580c;
+  --color-hue-235-ink: #fdba74;
+  --color-hue-265: #d97706;
+  --color-hue-265-ink: #fcd34d;
+  --color-hue-340: #dc2626;
+  --color-hue-340-ink: #fca5a5;
 
   --radius-lg: 8px;
   --radius-md: 6px;
@@ -63,61 +63,115 @@
   --font-sans: "Inter var", "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
 
-  --shadow-card: 0 1px 2px rgb(8 8 20 / 0.35);
-  --shadow-overlay: 0 18px 40px -20px rgb(8 8 20 / 0.7);
-  --shadow-pop: 0 24px 60px -18px rgb(8 8 20 / 0.75);
+  --shadow-card: 0 1px 2px rgb(60 25 5 / 0.35);
+  --shadow-overlay: 0 18px 40px -20px rgb(60 25 5 / 0.7);
+  --shadow-pop: 0 24px 60px -18px rgb(60 25 5 / 0.75);
+
+  /* Public travel web: warm, light terracotta palette. */
+  --color-public-bg: #fdfbf7;
+  --color-public-ink: #2d2a26;
+  --color-public-body: #4a443e;
+  --color-public-muted: #6b645c;
+  --color-public-muted-2: #948b80;
+  --color-public-card: #ffffff;
+  --color-public-line: #e7ded3;
+  --color-public-soft: #f7f1e9;
+  --color-public-accent: #d96e44;
+  --color-public-accent-strong: #bf5a34;
+  --color-public-accent-soft: rgb(217 110 68 / 0.12);
+  --color-public-contrast: #fff9f4;
 }
 
 /* Light theme overrides --------------------------------------------------- */
 html.light {
-  --color-base: #f3f4fa;
-  --color-surface: #ffffff;
-  --color-surface-2: #f6f7fc;
-  --color-overlay: #ffffff;
-  --color-line: #dfe1ee;
-  --color-scrim: rgb(24 24 46 / 0.35);
+  --color-base: #fef3c7;
+  --color-surface: #fffbf2;
+  --color-surface-2: #fff7ed;
+  --color-overlay: #fffbf2;
+  --color-line: #f5c97a;
+  --color-scrim: rgb(120 53 15 / 0.35);
 
-  --color-strong: #1b1b2f;
-  --color-body: #3c3c56;
-  --color-muted: #63637f;
-  --color-muted-2: #8b8ba6;
+  --color-strong: #431407;
+  --color-body: #78350f;
+  --color-muted: #9a3412;
+  --color-muted-2: #b45309;
 
-  --color-brand: #5b57e8;
-  --color-brand-strong: #4a46dc;
-  --color-brand-soft: rgb(91 87 232 / 0.1);
-  --color-brand-ink: #403cb8;
+  --color-brand: #d97706;
+  --color-brand-strong: #ea580c;
+  --color-brand-soft: rgb(217 119 6 / 0.12);
+  --color-brand-ink: #9a3412;
   --color-brand-contrast: #ffffff;
 
-  --color-success: #12876a;
-  --color-success-soft: rgb(18 135 106 / 0.1);
-  --color-success-ink: #0d6b53;
+  --color-success: #4d7c0f;
+  --color-success-soft: rgb(77 124 15 / 0.1);
+  --color-success-ink: #365314;
 
-  --color-warning: #b7791f;
-  --color-warning-soft: rgb(183 121 31 / 0.12);
-  --color-warning-ink: #8f5d13;
+  --color-warning: #b45309;
+  --color-warning-soft: rgb(180 83 9 / 0.12);
+  --color-warning-ink: #78350f;
 
-  --color-danger: #c93d63;
-  --color-danger-soft: rgb(201 61 99 / 0.1);
-  --color-danger-ink: #a3284b;
+  --color-danger: #c2410c;
+  --color-danger-soft: rgb(194 65 12 / 0.1);
+  --color-danger-ink: #9a3412;
 
-  --color-hue-25: #b7791f;
-  --color-hue-25-ink: #8f5d13;
-  --color-hue-155: #12876a;
-  --color-hue-155-ink: #0d6b53;
-  --color-hue-190: #0d7490;
-  --color-hue-190-ink: #0a5a70;
-  --color-hue-200: #2563b0;
-  --color-hue-200-ink: #1c4c88;
-  --color-hue-235: #4f4ac4;
-  --color-hue-235-ink: #3b3797;
-  --color-hue-265: #7a45c9;
-  --color-hue-265-ink: #5e349c;
-  --color-hue-340: #c93d76;
-  --color-hue-340-ink: #9d2c5b;
+  --color-hue-25: #b45309;
+  --color-hue-25-ink: #78350f;
+  --color-hue-155: #4d7c0f;
+  --color-hue-155-ink: #365314;
+  --color-hue-190: #0f766e;
+  --color-hue-190-ink: #115e59;
+  --color-hue-200: #c2410c;
+  --color-hue-200-ink: #9a3412;
+  --color-hue-235: #ea580c;
+  --color-hue-235-ink: #9a3412;
+  --color-hue-265: #d97706;
+  --color-hue-265-ink: #92400e;
+  --color-hue-340: #b91c1c;
+  --color-hue-340-ink: #991b1b;
 
-  --shadow-card: 0 1px 2px rgb(24 24 46 / 0.06);
-  --shadow-overlay: 0 18px 40px -24px rgb(24 24 46 / 0.35);
-  --shadow-pop: 0 24px 60px -24px rgb(24 24 46 / 0.4);
+  --shadow-card: 0 1px 2px rgb(120 53 15 / 0.06);
+  --shadow-overlay: 0 18px 40px -24px rgb(120 53 15 / 0.35);
+  --shadow-pop: 0 24px 60px -24px rgb(120 53 15 / 0.4);
+}
+
+/* Public travel web palette ------------------------------------------------
+   Applied only to the public pages (home and product sheet), so the admin
+   dashboard keeps its own dark/warm theme.
+-------------------------------------------------------------------------- */
+.public-theme {
+  --color-base: #fdfbf7;
+  --color-surface: #ffffff;
+  --color-surface-2: #f7f1e9;
+  --color-overlay: #ffffff;
+  --color-line: #e7ded3;
+  --color-scrim: rgb(45 42 38 / 0.35);
+
+  --color-strong: #2d2a26;
+  --color-body: #4a443e;
+  --color-muted: #6b645c;
+  --color-muted-2: #948b80;
+
+  --color-brand: #d96e44;
+  --color-brand-strong: #bf5a34;
+  --color-brand-soft: rgb(217 110 68 / 0.12);
+  --color-brand-ink: #bf5a34;
+  --color-brand-contrast: #fff9f4;
+
+  --color-success: #4d7c0f;
+  --color-success-soft: rgb(77 124 15 / 0.1);
+  --color-success-ink: #365314;
+
+  --color-warning: #b45309;
+  --color-warning-soft: rgb(180 83 9 / 0.12);
+  --color-warning-ink: #78350f;
+
+  --color-danger: #c2410c;
+  --color-danger-soft: rgb(194 65 12 / 0.1);
+  --color-danger-ink: #9a3412;
+
+  --shadow-card: 0 1px 2px rgb(120 53 15 / 0.06);
+  --shadow-overlay: 0 18px 40px -24px rgb(120 53 15 / 0.35);
+  --shadow-pop: 0 24px 60px -24px rgb(120 53 15 / 0.4);
 }
 
 @layer base {
@@ -149,12 +203,12 @@ html.light {
 }
 
 .fresh-gradient {
-  background-color: rgb(134, 239, 172);
+  background-color: #fef3c7;
   background-image: linear-gradient(
     to right bottom,
-    rgb(219, 234, 254),
-    rgb(187, 247, 208),
-    rgb(254, 249, 195)
+    #fff7ed,
+    #fde68a,
+    #fdba74
   );
 }
 

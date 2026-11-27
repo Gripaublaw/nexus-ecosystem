@@ -20,9 +20,9 @@ export const NAV_SECTIONS: { title?: TranslationKey; items: NavItem[] }[] = [
   {
     title: "nav.section.viatges",
     items: [
-      { href: "/elements", key: "nav.elements", icon: "map" },
-      { href: "/fonts", key: "nav.dataSources", icon: "database" },
-      { href: "/planificador", key: "nav.planificador", icon: "clock" },
+      { href: "/admin/elements", key: "nav.elements", icon: "map" },
+      { href: "/admin/fonts", key: "nav.dataSources", icon: "database" },
+      { href: "/admin/planificador", key: "nav.planificador", icon: "clock" },
     ],
   },
 ];
@@ -87,6 +87,15 @@ export default function Sidebar({ active, ecosystemName }: SidebarProps) {
           </ul>
         </div>
       ))}
+      <a
+        href="/"
+        class="flex min-h-10 items-center gap-3 rounded-md border border-brand/40 bg-brand-soft px-3 py-2 text-sm font-semibold text-brand-ink transition-colors hover:border-brand hover:bg-brand-soft/80"
+      >
+        <Icon name="external" class="size-[1.125rem] shrink-0 text-brand" />
+        <span class="min-w-0 flex-1 truncate">
+          {t(current, "nav.viewPublicWeb")}
+        </span>
+      </a>
     </nav>
   );
 

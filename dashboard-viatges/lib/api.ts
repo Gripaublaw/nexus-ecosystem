@@ -9,6 +9,7 @@ const API_BASE = "http://localhost:8000";
 export const ENDPOINTS = {
   elements: `${API_BASE}/api/sig/elements`,
   fontsDades: `${API_BASE}/api/fonts-dades`,
+  productes: `${API_BASE}/api/productes`,
 } as const;
 
 /** Error de xarxa o HTTP, segur de mostrar en un bàner. */
@@ -59,6 +60,9 @@ export interface ElementRow {
   categoria: string;
   codiPublic: string | null;
   pareId: number | null;
+  descripcio: string | null;
+  article: string | null;
+  imatgePrincipalUrl: string | null;
 }
 
 export interface ElementDetail extends ElementRow {
@@ -79,6 +83,9 @@ interface ApiElement {
   categoria: string;
   codiPublic: string | null;
   pareId: number | null;
+  descripcio: string | null;
+  article: string | null;
+  imatgePrincipalUrl: string | null;
 }
 
 interface ApiElementDetail extends ApiElement {
@@ -92,6 +99,9 @@ function adaptElement(raw: ApiElement): ElementRow {
     categoria: raw.categoria,
     codiPublic: raw.codiPublic ?? null,
     pareId: raw.pareId ?? null,
+    descripcio: raw.descripcio ?? null,
+    article: raw.article ?? null,
+    imatgePrincipalUrl: raw.imatgePrincipalUrl ?? null,
   };
 }
 
@@ -168,7 +178,35 @@ export async function getElement(id: number): Promise<ElementDetail> {
   return adaptElementDetail(raw);
 }
 
+export async function getElementWithGeometry(
+  id: number,
+): Promise<ElementDetail> {
+  const params = new URLSearchParams({ incloure_geometria: "true" });
+  const raw = await request<ApiElementDetail>(
+    `${ENDPOINTS.elements}/${id}?${params.toString()}`,
+  );
+  return adaptElementDetail(raw);
+}
+
 export async function createElement(input: ElementInput): Promise<ElementRow> {
+  const raw = await request<ApiElement>(ENDPOINTS.elements, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  return adaptElement(raw);
+}
+
+/** Crea una geometria dibuixada al Planificador (camps en snake_case). */
+export interface GeometryElementInput {
+  nom: string;
+  geometria: string;
+  categoria: string;
+  codi_public: string | null;
+}
+
+export async function createGeometryElement(
+  input: GeometryElementInput,
+): Promise<ElementRow> {
   const raw = await request<ApiElement>(ENDPOINTS.elements, {
     method: "POST",
     body: JSON.stringify(input),
@@ -190,6 +228,100 @@ export async function updateElement(
 export async function deleteElement(id: number): Promise<void> {
   await request<{ message: string; element: ApiElement }>(
     `${ENDPOINTS.elements}/${id}`,
+    { method: "DELETE" },
+  );
+}
+
+/* ----------------------------------------------------------------- imatges */
+
+export interface ImatgeRow {
+  id: number;
+  elementId: number;
+  url: string;
+  titol: string | null;
+  esPrincipal: boolean;
+  ordre: number;
+  creatEl: string;
+}
+
+export async function listImatges(elementId: number): Promise<ImatgeRow[]> {
+  return await request<ImatgeRow[]>(
+    `${ENDPOINTS.elements}/${elementId}/imatges`,
+  );
+}
+
+/* --------------------------------------------------------------- productes */
+
+export interface ProducteRelacio {
+  id: number;
+  producteId: number;
+  elementId: number;
+  ordre: number;
+  rol: string | null;
+}
+
+export interface ProducteRow {
+  id: number;
+  nom: string;
+  descripcio: string | null;
+  article?: string | null;
+  preu: string | null;
+  durada: number | null;
+  categoriaProducte: string | null;
+  geometriaPrincipalId: number | null;
+  createdAt: string;
+  updatedAt: string;
+  relacions?: ProducteRelacio[];
+}
+
+export interface ProducteRelacioInput {
+  elementId: number;
+  ordre?: number;
+  rol?: string | null;
+}
+
+export interface ProducteInput {
+  nom: string;
+  descripcio?: string | null;
+  preu?: string | number | null;
+  durada?: number | null;
+  categoriaProducte?: string | null;
+  /** WKT de la geometria principal; l'API el converteix en un element. */
+  geometria?: string | null;
+  geometriaPrincipalId?: number | null;
+  relacions?: ProducteRelacioInput[];
+}
+
+export async function listProductes(): Promise<ProducteRow[]> {
+  return await request<ProducteRow[]>(ENDPOINTS.productes);
+}
+
+export async function getProducte(id: number): Promise<ProducteRow> {
+  return await request<ProducteRow>(`${ENDPOINTS.productes}/${id}`);
+}
+
+export async function createProducte(
+  input: ProducteInput,
+): Promise<ProducteRow> {
+  return await request<ProducteRow>(ENDPOINTS.productes, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function updateProducte(
+  id: number,
+  input: Partial<ProducteInput>,
+): Promise<ProducteRow> {
+  return await request<ProducteRow>(`${ENDPOINTS.productes}/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteProducte(id: number): Promise<void> {
+  await request<{ message: string; producte: ProducteRow }>(
+    `${ENDPOINTS.productes}/${id}`,
     { method: "DELETE" },
   );
 }

@@ -19,15 +19,19 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 // El tipus `geometry` de Drizzle (0.36) només admet punts i ignora el tipus
 // i el SRID indicats a la configuració. Definim tipus personalitzats per
 // generar correctament columnes PostGIS amb SRID 4326.
+// Important: el nom del subtipus ha de coincidir exactament amb el que retorna
+// `format_type()` de PostgreSQL ("Geometry"/"Polygon", sense espai). Si es
+// canvia a minúscules, drizzle-kit detecta un fals canvi de tipus i proposa
+// truncar la taula.
 const geometryPolygon = customType<{ data: string; driverData: string }>({
   dataType() {
-    return "geometry(polygon, 4326)";
+    return "geometry(Polygon,4326)";
   },
 });
 
 const geometryGeneric = customType<{ data: string; driverData: string }>({
   dataType() {
-    return "geometry(geometry, 4326)";
+    return "geometry(Geometry,4326)";
   },
 });
 
@@ -83,6 +87,7 @@ export const elements = pgTable(
     }),
     categoria: varchar("categoria", { length: 50 }).notNull(),
     article: text("article"),
+    imatgePrincipalUrl: text("imatge_principal_url"),
   },
   (table) => {
     return {

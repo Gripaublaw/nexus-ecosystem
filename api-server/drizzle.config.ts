@@ -8,6 +8,17 @@ export default defineConfig({
   schema: ["./src/db/schema.ts", "./src/db/schema-sig.ts"],
   out: "./drizzle",
   dialect: "postgresql",
+  tablesFilter: [
+    "apps",
+    "usuaris",
+    "fonts_dades",
+    "productes",
+    "relacions",
+    "regions",
+    "capes",
+    "elements",
+    "imatges",
+  ],
   dbCredentials: {
     url: Deno.env.get("DATABASE_URL")!,
   },

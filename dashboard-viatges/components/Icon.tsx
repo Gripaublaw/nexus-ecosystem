@@ -13,6 +13,9 @@ export type IconName =
   | "moon"
   | "logout"
   | "plus"
+  | "arrow-up"
+  | "arrow-down"
+  | "eye"
   | "search"
   | "edit"
   | "trash"
@@ -44,6 +47,10 @@ const paths: Record<IconName, string> = {
   logout:
     "M15 4h3.5A1.5 1.5 0 0 1 20 5.5v13A1.5 1.5 0 0 1 18.5 20H15M10 8l-4 4 4 4M6 12h9",
   plus: "M12 5v14M5 12h14",
+  "arrow-up": "M12 19V5M6 11l6-6 6 6",
+  "arrow-down": "M12 5v14M6 13l6 6 6-6",
+  eye:
+    "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6",
   search: "M20 20l-3.9-3.9M17 11a6 6 0 1 0-12 0 6 6 0 0 0 12 0",
   edit: "M4 20h4l10-10-4-4L4 16zM14.5 5.5l4 4",
   trash:
