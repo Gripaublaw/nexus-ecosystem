@@ -268,6 +268,8 @@ export interface ProducteRow {
   preu: string | null;
   durada: number | null;
   categoriaProducte: string | null;
+  /** Array de geometries WKT de la ruta (línies, polígons, punts...). */
+  geometries: string[];
   geometriaPrincipalId: number | null;
   createdAt: string;
   updatedAt: string;
@@ -288,6 +290,8 @@ export interface ProducteInput {
   categoriaProducte?: string | null;
   /** WKT de la geometria principal; l'API el converteix en un element. */
   geometria?: string | null;
+  /** Array de geometries WKT de la ruta; substitueix el model d'una sola geometria. */
+  geometries?: string[];
   geometriaPrincipalId?: number | null;
   relacions?: ProducteRelacioInput[];
 }

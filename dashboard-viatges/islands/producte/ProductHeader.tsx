@@ -4,6 +4,7 @@ import type { ProducteRow } from "../../lib/api.ts";
 export interface ProductHeaderProps {
   producte: ProducteRow;
   imageUrl: string | null;
+  codiPublic?: string | null;
 }
 
 function formatPrice(preu: string | null): string {
@@ -23,7 +24,7 @@ function formatDuration(durada: number | null): string {
 }
 
 export default function ProductHeader(
-  { producte, imageUrl }: ProductHeaderProps,
+  { producte, imageUrl, codiPublic = null }: ProductHeaderProps,
 ) {
   const price = formatPrice(producte.preu);
   const duration = formatDuration(producte.durada);
@@ -80,6 +81,15 @@ export default function ProductHeader(
         <h1 class="mt-5 max-w-4xl font-serif text-5xl leading-[0.96] tracking-tight text-white sm:text-6xl lg:text-7xl">
           {producte.nom}
         </h1>
+
+        {codiPublic && (
+          <span class="mt-5 inline-flex w-fit items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 font-mono text-xs tracking-[0.18em] text-white/90 backdrop-blur">
+            <span class="text-[10px] font-semibold uppercase tracking-[0.24em] text-white/55">
+              Codi
+            </span>
+            {codiPublic}
+          </span>
+        )}
 
         <div class="mt-9 flex flex-wrap items-center gap-3">
           <div class="rounded-2xl border border-white/20 bg-white/10 px-5 py-3 backdrop-blur-md">

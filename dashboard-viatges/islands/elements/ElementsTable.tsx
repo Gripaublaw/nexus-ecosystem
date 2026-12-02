@@ -44,6 +44,7 @@ type FieldErrors = Partial<
 const CATEGORY_OPTIONS: { value: string; key: TranslationKey }[] = [
   { value: "zona", key: "elements.category.zona" },
   { value: "patrimoni", key: "elements.category.patrimoni" },
+  { value: "servei", key: "elements.category.servei" },
   { value: "conca", key: "elements.category.conca" },
   { value: "municipi", key: "elements.category.municipi" },
   { value: "comarca", key: "elements.category.comarca" },
@@ -524,7 +525,7 @@ export default function ElementsTable(
                 onEdit={() => {
                   if (row.categoria === "producte") {
                     globalThis.location.href =
-                      `/admin/planificador?element=${row.id}`;
+                      `/admin/planificador?element=${row.id}&editar=1`;
                     return;
                   }
                   void openEdit(row);

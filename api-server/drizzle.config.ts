@@ -14,6 +14,7 @@ export default defineConfig({
     "fonts_dades",
     "productes",
     "relacions",
+    "disponibilitats",
     "regions",
     "capes",
     "elements",

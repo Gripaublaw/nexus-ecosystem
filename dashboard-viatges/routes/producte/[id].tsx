@@ -182,7 +182,11 @@ export default define.page(async function ProductePage(ctx) {
       </Head>
 
       <div class="public-theme min-h-dvh bg-base text-strong">
-        <ProductHeader producte={producte} imageUrl={heroImage} />
+        <ProductHeader
+          producte={producte}
+          imageUrl={heroImage}
+          codiPublic={primaryElement?.codiPublic ?? null}
+        />
 
         <main>
           <section class="mx-auto max-w-6xl px-5 py-16 sm:px-8 lg:py-24">

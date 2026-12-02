@@ -315,6 +315,18 @@ export const translations = {
     ca: "Elements de la ruta",
     en: "Route elements",
   },
+  "planificador.geometries": {
+    ca: "Geometries de la ruta",
+    en: "Route geometries",
+  },
+  "planificador.geometriesEmpty": {
+    ca: "Encara no hi ha cap geometria dibuixada.",
+    en: "No drawn geometries yet.",
+  },
+  "planificador.removeGeometry": {
+    ca: "Esborrar geometria",
+    en: "Delete geometry",
+  },
   "planificador.availableElements": {
     ca: "Elements disponibles",
     en: "Available elements",

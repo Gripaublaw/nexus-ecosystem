@@ -4,8 +4,10 @@
 
 import {
   boolean,
+  date,
   index,
   integer,
+  jsonb,
   numeric,
   pgTable,
   serial,
@@ -103,6 +105,12 @@ export const productes = pgTable(
     preu: numeric("preu", { precision: 10, scale: 2 }),
     durada: integer("durada"),
     categoriaProducte: varchar("categoria_producte", { length: 50 }),
+    /**
+     * Geometries de la ruta en WKT. Permet múltiples traçats (una línia per
+     * al camí, un polígon per a una zona, un punt per a una parada...).
+     * `geometriaPrincipalId` es manté per compatibilitat amb dades antigues.
+     */
+    geometries: jsonb("geometries").notNull().default([]).$type<string[]>(),
     geometriaPrincipalId: integer("geometria_principal_id").references(
       () => elements.id,
       { onDelete: "set null" },
@@ -176,6 +184,33 @@ export const imatges = pgTable(
   },
 );
 
+/**
+ * Taula `disponibilitats`: calendari de places i preus per producte.
+ *
+ * Cada fila representa un dia concret d'un producte amb el nombre de places
+ * que queden lliures i, opcionalment, un preu especial per a aquell dia.
+ */
+export const disponibilitats = pgTable(
+  "disponibilitats",
+  {
+    id: serial("id").primaryKey(),
+    producteId: integer("producte_id").notNull().references(
+      () => productes.id,
+      { onDelete: "cascade" },
+    ),
+    data: date("data").notNull(),
+    placesDisponibles: integer("places_disponibles").notNull().default(0),
+    preuEspecial: numeric("preu_especial", { precision: 10, scale: 2 }),
+  },
+  (table) => {
+    return {
+      producteIdIdx: index("disponibilitats_producte_id_idx").on(
+        table.producteId,
+      ),
+    };
+  },
+);
+
 // Tipus TypeScript derivats de l'esquema (per tenir autocompletat al codi)
 export type App = typeof apps.$inferSelect;
 export type NewApp = typeof apps.$inferInsert;
@@ -189,3 +224,5 @@ export type Relacio = typeof relacions.$inferSelect;
 export type NewRelacio = typeof relacions.$inferInsert;
 export type Imatge = typeof imatges.$inferSelect;
 export type NewImatge = typeof imatges.$inferInsert;
+export type Disponibilitat = typeof disponibilitats.$inferSelect;
+export type NewDisponibilitat = typeof disponibilitats.$inferInsert;

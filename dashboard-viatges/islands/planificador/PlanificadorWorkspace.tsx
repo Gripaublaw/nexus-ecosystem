@@ -41,9 +41,12 @@ interface PlanificadorMapApi {
   removeSelected: (id: number) => void;
   clearSelected: () => void;
   clearDrawing: () => void;
+  addDrawnGeometry: (geometry: WktGeometry) => void;
+  redrawGeometries: (geometries: WktGeometry[]) => void;
   clearPreview: () => void;
   focusElements: (elements: ElementDetail[]) => void;
   fitSelected: () => void;
+  fitContent: () => void;
   resetView: () => void;
 }
 
@@ -151,6 +154,44 @@ function createElementLayer(
   return layer;
 }
 
+function createDrawnLayer(
+  L: LeafletModule,
+  geometry: WktGeometry,
+): LeafletLayer | null {
+  if (geometry.type === "Point") {
+    return L.circleMarker(geometry.coordinates, {
+      radius: 7,
+      color: "#1d4ed8",
+      weight: 2,
+      fillColor: "#2563eb",
+      fillOpacity: 0.85,
+    });
+  }
+
+  if (
+    geometry.type === "LineString" ||
+    geometry.type === "MultiLineString"
+  ) {
+    return L.polyline(geometry.coordinates, {
+      color: "#1d4ed8",
+      weight: 3,
+      opacity: 0.9,
+    });
+  }
+
+  if (geometry.type === "Polygon" || geometry.type === "MultiPolygon") {
+    return L.polygon(geometry.coordinates, {
+      color: "#1d4ed8",
+      weight: 2,
+      fillColor: "#2563eb",
+      fillOpacity: 0.28,
+      opacity: 0.9,
+    });
+  }
+
+  return null;
+}
+
 function layerToGeometry(
   layer: DrawEvents.Created["layer"],
   layerType: string,
@@ -185,6 +226,12 @@ export interface PlanificadorWorkspaceProps {
   productesError?: TranslationKey | null;
 }
 
+interface EditSnapshot {
+  nom: string;
+  elements: ElementDetail[];
+  geometries: WktGeometry[];
+}
+
 export default function PlanificadorWorkspace(
   {
     initialElements,
@@ -197,7 +244,8 @@ export default function PlanificadorWorkspace(
   const current = locale.value;
   const mapContainer = useRef<HTMLDivElement>(null);
   const mapApiRef = useRef<PlanificadorMapApi | null>(null);
-  const drawnGeometry = useSignal<WktGeometry | null>(null);
+  const drawnGeometries = useSignal<WktGeometry[]>([]);
+  const editSnapshot = useSignal<EditSnapshot | null>(null);
   const selectedElements = useSignal<ElementDetail[]>([]);
   const productes = useSignal<ProducteRow[]>(initialProductes);
   const searchQuery = useSignal("");
@@ -278,10 +326,33 @@ export default function PlanificadorWorkspace(
           selectedLayers.clear();
         },
         clearDrawing: () => drawnItems.clearLayers(),
+        addDrawnGeometry: (geometry) => {
+          const layer = createDrawnLayer(L, geometry);
+          if (layer) layer.addTo(drawnItems);
+        },
+        redrawGeometries: (geometries) => {
+          drawnItems.clearLayers();
+          for (const geometry of geometries) {
+            const layer = createDrawnLayer(L, geometry);
+            if (layer) layer.addTo(drawnItems);
+          }
+        },
         clearPreview: () => previewItems.clearLayers(),
         fitSelected: () => {
           if (selectedItems.getLayers().length === 0) return;
           const bounds = selectedItems.getBounds();
+          if (bounds.isValid()) {
+            map?.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+          }
+        },
+        fitContent: () => {
+          const layers = [
+            ...selectedItems.getLayers(),
+            ...drawnItems.getLayers(),
+            ...previewItems.getLayers(),
+          ];
+          if (layers.length === 0) return;
+          const bounds = L.featureGroup(layers as LeafletLayer[]).getBounds();
           if (bounds.isValid()) {
             map?.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
           }
@@ -310,12 +381,20 @@ export default function PlanificadorWorkspace(
       }
 
       if (focusElementId !== null) {
-        const focused = initialElements.find((element) =>
-          element.id === focusElementId
+        const producte = productes.value.find((row) =>
+          row.geometriaPrincipalId === focusElementId
         );
-        if (focused) {
-          activeElementId.value = focused.id;
-          mapApiRef.current.focusElements([focused]);
+
+        if (producte) {
+          void openSavedRoute(producte);
+        } else {
+          const focused = initialElements.find((element) =>
+            element.id === focusElementId
+          );
+          if (focused) {
+            activeElementId.value = focused.id;
+            mapApiRef.current.focusElements([focused]);
+          }
         }
       }
 
@@ -334,10 +413,10 @@ export default function PlanificadorWorkspace(
       map.on(L.Draw.Event.CREATED, (event) => {
         const { layer, layerType } = event as DrawEvents.Created;
         const geometry = layerToGeometry(layer, layerType);
+        if (!geometry) return;
 
-        drawnItems.clearLayers();
         drawnItems.addLayer(layer);
-        drawnGeometry.value = geometry;
+        drawnGeometries.value = [...drawnGeometries.value, geometry];
 
         console.log("[Planificador] Geometria dibuixada:", geometry);
       });
@@ -383,19 +462,50 @@ export default function PlanificadorWorkspace(
     selectedElements.value = list;
   }
 
+  function removeDrawnGeometry(index: number) {
+    const next = drawnGeometries.value.filter((_, itemIndex) =>
+      itemIndex !== index
+    );
+    drawnGeometries.value = next;
+    mapApiRef.current?.redrawGeometries(next);
+  }
+
+  function restoreSnapshot(snapshot: EditSnapshot) {
+    selectedElements.value = snapshot.elements;
+    drawnGeometries.value = snapshot.geometries;
+    routeName.value = snapshot.nom;
+    saveNotice.value = null;
+    saveError.value = null;
+    editingRouteId.value = null;
+
+    mapApiRef.current?.clearSelected();
+    mapApiRef.current?.clearDrawing();
+    mapApiRef.current?.clearPreview();
+    for (const element of snapshot.elements) {
+      mapApiRef.current?.addSelected(element);
+    }
+    mapApiRef.current?.redrawGeometries(snapshot.geometries);
+    mapApiRef.current?.fitContent();
+  }
+
   async function handleSave(event: Event) {
     event.preventDefault();
     if (saving.value) return;
 
     const form = event.currentTarget as HTMLFormElement;
     const formData = new FormData(form);
-    const nom = String(formData.get("nom") ?? "").trim() || "Nova Ruta";
+    const nom = routeName.value.trim() ||
+      String(formData.get("nom") ?? "").trim() || "Nova Ruta";
 
     const relacions = selectedElements.value.map((element, index) => ({
       elementId: element.id,
       ordre: index,
       rol: null,
     }));
+
+    const geometries = drawnGeometries.value
+      .map(toWkt)
+      .filter((wkt): wkt is string => wkt !== null);
 
     saving.value = true;
     saveNotice.value = null;
@@ -406,6 +516,7 @@ export default function PlanificadorWorkspace(
         const updated = await updateProducte(editingRouteId.value, {
           nom,
           categoriaProducte: "ruta",
+          geometries,
           relacions,
         });
 
@@ -416,11 +527,12 @@ export default function PlanificadorWorkspace(
         activeRouteId.value = updated.id;
         routeName.value = updated.nom;
         editingRouteId.value = null;
+        editSnapshot.value = null;
         creating.value = false;
       } else {
         const created = await createProducte({
           nom,
-          geometria: toWkt(drawnGeometry.value),
+          geometries,
           preu: 0,
           durada: 60,
           categoriaProducte: "ruta",
@@ -431,6 +543,7 @@ export default function PlanificadorWorkspace(
         productes.value = [created, ...productes.value];
         activeRouteId.value = created.id;
         routeName.value = created.nom;
+        editSnapshot.value = null;
         creating.value = false;
       }
     } catch (err) {
@@ -449,7 +562,8 @@ export default function PlanificadorWorkspace(
     selectedElements.value = [];
     searchQuery.value = "";
     routeName.value = "";
-    drawnGeometry.value = null;
+    drawnGeometries.value = [];
+    editSnapshot.value = null;
     saveNotice.value = null;
     saveError.value = null;
     editingRouteId.value = null;
@@ -468,7 +582,13 @@ export default function PlanificadorWorkspace(
   }
 
   function cancelCreation() {
-    handleReset();
+    const snapshot = editSnapshot.value;
+    if (snapshot) {
+      restoreSnapshot(snapshot);
+      editSnapshot.value = null;
+    } else {
+      handleReset();
+    }
     creating.value = false;
   }
 
@@ -532,6 +652,7 @@ export default function PlanificadorWorkspace(
     activeElementId.value = null;
     activeRouteId.value = producte.id;
     editingRouteId.value = null;
+    editSnapshot.value = null;
     routeName.value = producte.nom;
     routesError.value = null;
     loadingRouteId.value = producte.id;
@@ -542,7 +663,21 @@ export default function PlanificadorWorkspace(
         : await getProducte(producte.id);
 
       const elements = await loadRouteElements(detail);
+      const geometries = (detail.geometries ?? [])
+        .map((wkt) => parseWkt(wkt))
+        .filter((geometry): geometry is WktGeometry => geometry !== null);
+
+      mapApiRef.current?.clearSelected();
+      mapApiRef.current?.clearDrawing();
+      mapApiRef.current?.clearPreview();
+      selectedElements.value = [];
+      drawnGeometries.value = geometries;
+
       mapApiRef.current?.focusElements(elements);
+      for (const geometry of geometries) {
+        mapApiRef.current?.addDrawnGeometry(geometry);
+      }
+      mapApiRef.current?.fitContent();
     } catch (err) {
       routesError.value = t(current, errorKey(err));
     } finally {
@@ -563,29 +698,41 @@ export default function PlanificadorWorkspace(
         .slice()
         .sort((a, b) => a.ordre - b.ordre)
         .map((relacio) => relacio.elementId);
+
+      if (
+        detail.geometriaPrincipalId !== null &&
+        !elementIds.includes(detail.geometriaPrincipalId)
+      ) {
+        elementIds.push(detail.geometriaPrincipalId);
+      }
+
       const elements = await fetchElementsWithGeometry(elementIds);
+      const geometries = (detail.geometries ?? [])
+        .map((wkt) => parseWkt(wkt))
+        .filter((geometry): geometry is WktGeometry => geometry !== null);
+
+      const snapshot: EditSnapshot = {
+        nom: detail.nom,
+        elements,
+        geometries,
+      };
 
       handleReset();
+      editSnapshot.value = snapshot;
       creating.value = true;
       editingRouteId.value = routeId;
       activeRouteId.value = routeId;
       routeName.value = detail.nom;
       selectedElements.value = elements;
+      drawnGeometries.value = geometries;
 
       for (const element of elements) {
         mapApiRef.current?.addSelected(element);
       }
-      mapApiRef.current?.fitSelected();
-
-      requestAnimationFrame(() => {
-        const form = document.getElementById(
-          "planificador-form",
-        ) as HTMLFormElement | null;
-        const input = form?.elements.namedItem("nom") as
-          | HTMLInputElement
-          | null;
-        if (input) input.value = detail.nom;
-      });
+      for (const geometry of geometries) {
+        mapApiRef.current?.addDrawnGeometry(geometry);
+      }
+      mapApiRef.current?.fitContent();
     } catch (err) {
       routesError.value = t(current, errorKey(err));
     } finally {
@@ -696,6 +843,7 @@ export default function PlanificadorWorkspace(
                     name="nom"
                     autocomplete="off"
                     maxLength={200}
+                    value={routeName.value}
                     placeholder={t(
                       current,
                       "planificador.routeNamePlaceholder",
@@ -792,6 +940,60 @@ export default function PlanificadorWorkspace(
                             </li>
                           );
                         })}
+                      </ol>
+                    )}
+                </section>
+              )}
+
+              {creating.value && (
+                <section aria-labelledby="route-geometries-title">
+                  <div class="flex items-center justify-between gap-3">
+                    <h3
+                      id="route-geometries-title"
+                      class="text-xs font-semibold tracking-[0.06em] text-muted uppercase"
+                    >
+                      {t(current, "planificador.geometries")}
+                    </h3>
+                    <span class="rounded-full border border-line bg-surface-2 px-2 py-0.5 text-[0.6875rem] font-semibold text-muted">
+                      {drawnGeometries.value.length}
+                    </span>
+                  </div>
+
+                  {drawnGeometries.value.length === 0
+                    ? (
+                      <p class="mt-3 rounded-md border border-dashed border-line px-3 py-4 text-center text-xs text-muted">
+                        {t(current, "planificador.geometriesEmpty")}
+                      </p>
+                    )
+                    : (
+                      <ol class="mt-3 grid gap-2">
+                        {drawnGeometries.value.map((geometry, index) => (
+                          <li
+                            key={`${geometry.type}-${index}`}
+                            class="flex items-center gap-2 rounded-md border border-line bg-surface-2/60 px-2.5 py-2"
+                          >
+                            <span class="w-4 shrink-0 text-center font-mono text-[0.6875rem] text-muted-2">
+                              {index + 1}
+                            </span>
+                            <Icon
+                              name="map"
+                              class="size-3.5 shrink-0 text-muted"
+                            />
+                            <p class="min-w-0 flex-1 truncate text-sm font-medium text-strong">
+                              {geometry.type}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => removeDrawnGeometry(index)}
+                              aria-label={`${
+                                t(current, "planificador.removeGeometry")
+                              }: ${geometry.type}`}
+                              class="grid size-7 shrink-0 place-items-center rounded text-danger transition-colors hover:bg-danger-soft"
+                            >
+                              <Icon name="trash" class="size-3.5" />
+                            </button>
+                          </li>
+                        ))}
                       </ol>
                     )}
                 </section>
@@ -1127,9 +1329,10 @@ export default function PlanificadorWorkspace(
             {initialElements.length} elements · 42.3000, 2.9000 · zoom{" "}
             {ALT_EMPORDA_ZOOM}
           </p>
-          {drawnGeometry.value && (
+          {drawnGeometries.value.length > 0 && (
             <p class="mt-0.5 font-mono text-[0.6875rem] text-muted">
-              {drawnGeometry.value.type}
+              {drawnGeometries.value.length} geometries ·{" "}
+              {drawnGeometries.value.map((geometry) => geometry.type).join(", ")}
             </p>
           )}
         </div>

@@ -42,6 +42,13 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim() !== "";
 }
 
+const WKT_HEADER =
+  /^(?:SRID=\d+;\s*)?(?:POINT|LINESTRING|POLYGON|MULTIPOINT|MULTILINESTRING|MULTIPOLYGON|GEOMETRYCOLLECTION)\s*(?:Z|M|ZM)?\s*\(/i;
+
+function isValidWkt(value: string): boolean {
+  return WKT_HEADER.test(value) && value.trimEnd().endsWith(")");
+}
+
 function requiredText(value: unknown): string | null {
   return isNonEmptyString(value) ? value.trim() : null;
 }
@@ -153,6 +160,24 @@ interface RelacioInput {
   rol: string | null;
 }
 
+function parseGeometries(
+  value: unknown,
+): { ok: true; value: string[] | undefined } | { ok: false } {
+  if (value === undefined) return { ok: true, value: undefined };
+  if (value === null) return { ok: true, value: [] };
+  if (!Array.isArray(value)) return { ok: false };
+
+  const parsed: string[] = [];
+  for (const item of value) {
+    if (!isNonEmptyString(item)) return { ok: false };
+    const wkt = item.trim();
+    if (!isValidWkt(wkt)) return { ok: false };
+    parsed.push(wkt);
+  }
+
+  return { ok: true, value: parsed };
+}
+
 function parseRelacions(
   value: unknown,
 ): { ok: true; value: RelacioInput[] | undefined } | { ok: false } {
@@ -232,6 +257,7 @@ app.get("/", async (c) => {
         sql`lower(trim(${productes.nom})) <> 'nova ruta'`,
         or(
           isNotNull(productes.geometriaPrincipalId),
+          sql`jsonb_array_length(${productes.geometries}) > 0`,
           sql`exists (
             select 1 from ${relacions}
             where ${relacions.producteId} = ${productes.id}
@@ -326,6 +352,13 @@ app.post("/", async (c) => {
     }, 400);
   }
 
+  const geometries = parseGeometries(readField(body, "geometries"));
+  if (!geometries.ok) {
+    return c.json({
+      error: "El camp 'geometries' ha de ser una llista de WKT",
+    }, 400);
+  }
+
   const relacionsParsed = parseRelacions(readField(body, "relacions"));
   if (!relacionsParsed.ok) {
     return c.json({
@@ -343,6 +376,9 @@ app.post("/", async (c) => {
   if (geometriaPrincipalId.value !== undefined) {
     values.geometriaPrincipalId = geometriaPrincipalId.value;
   }
+  if (geometries.value !== undefined) {
+    values.geometries = geometries.value;
+  }
 
   try {
     const created = await db.transaction(async (tx) => {
@@ -354,6 +390,26 @@ app.post("/", async (c) => {
           .values({
             nom,
             geometria: geometria.value,
+            categoria: "producte",
+          })
+          .returning({ id: elements.id });
+
+        productValues = {
+          ...values,
+          geometriaPrincipalId: element.id,
+        };
+      } else if (
+        (productValues.geometriaPrincipalId ?? null) === null &&
+        (geometries.value?.length ?? 0) > 0
+      ) {
+        // Els productes amb geometries al JSONB també necessiten un element
+        // geogràfic per aparèixer a la llista d'Elements. Fem servir la
+        // primera geometria com a geometria principal de l'element.
+        const [element] = await tx
+          .insert(elements)
+          .values({
+            nom,
+            geometria: geometries.value![0],
             categoria: "producte",
           })
           .returning({ id: elements.id });
@@ -476,6 +532,16 @@ app.patch("/:id", async (c) => {
     updates.geometriaPrincipalId = geometriaPrincipalId.value;
   }
 
+  const geometries = parseGeometries(readField(body, "geometries"));
+  if (!geometries.ok) {
+    return c.json({
+      error: "El camp 'geometries' ha de ser una llista de WKT",
+    }, 400);
+  }
+  if (geometries.value !== undefined) {
+    updates.geometries = geometries.value;
+  }
+
   const relacionsParsed = parseRelacions(readField(body, "relacions"));
   if (!relacionsParsed.ok) {
     return c.json({
@@ -485,13 +551,37 @@ app.patch("/:id", async (c) => {
 
   try {
     const updated = await db.transaction(async (tx) => {
-      const [producte] = await tx
+      let [producte] = await tx
         .update(productes)
         .set(updates)
         .where(eq(productes.id, id))
         .returning();
 
       if (!producte) return null;
+
+      const finalGeometries = geometries.value !== undefined
+        ? geometries.value
+        : producte.geometries ?? [];
+
+      if (
+        producte.geometriaPrincipalId === null &&
+        finalGeometries.length > 0
+      ) {
+        const [element] = await tx
+          .insert(elements)
+          .values({
+            nom: producte.nom,
+            geometria: finalGeometries[0],
+            categoria: "producte",
+          })
+          .returning({ id: elements.id });
+
+        producte = (await tx
+          .update(productes)
+          .set({ geometriaPrincipalId: element.id })
+          .where(eq(productes.id, id))
+          .returning())[0];
+      }
 
       let files: Relacio[];
       if (relacionsParsed.value !== undefined) {

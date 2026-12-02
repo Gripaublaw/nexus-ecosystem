@@ -5,7 +5,8 @@ import { Hono } from "hono";
 import { and, asc, eq, isNull, type SQL, sql } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { capes, elements } from "../db/schema-sig.ts";
-import { imatges } from "../db/schema.ts";
+import { imatges, productes } from "../db/schema.ts";
+import { generateCodiPublic } from "../lib/codi-public.ts";
 
 const app = new Hono();
 
@@ -397,9 +398,6 @@ app.post("/elements", async (c) => {
 
   if (capaIdParsed.value !== undefined) values.capaId = capaIdParsed.value;
   if (pareIdParsed.value !== undefined) values.pareId = pareIdParsed.value;
-  if (codiPublicParsed.value !== undefined) {
-    values.codiPublic = codiPublicParsed.value;
-  }
 
   const descripcio = readField(body, "descripcio");
   if (!isOptionalText(descripcio)) {
@@ -452,6 +450,14 @@ app.post("/elements", async (c) => {
     }
     values.estat = estat;
   }
+
+  values.codiPublic = codiPublicParsed.value
+    ? codiPublicParsed.value
+    : await generateCodiPublic({
+      categoria,
+      propietats: values.propietats,
+      nom,
+    });
 
   try {
     const [newElement] = await db.insert(elements).values(values).returning();
@@ -612,9 +618,6 @@ app.patch("/elements/:id", async (c) => {
 
   if (capaIdParsed.value !== undefined) updates.capaId = capaIdParsed.value;
   if (pareIdParsed.value !== undefined) updates.pareId = pareIdParsed.value;
-  if (codiPublicParsed.value !== undefined) {
-    updates.codiPublic = codiPublicParsed.value;
-  }
 
   try {
     // El lock evita que dues peticions concurrents creïn un cicle entre elles.
@@ -624,11 +627,16 @@ app.patch("/elements/:id", async (c) => {
       );
 
       const [existing] = await tx
-        .select({ id: elements.id })
+        .select({ id: elements.id, codiPublic: elements.codiPublic })
         .from(elements)
         .where(eq(elements.id, id));
 
       if (!existing) return { type: "not-found" } as const;
+
+      // Un codi públic ja assignat no es pot sobreescriure.
+      if (!existing.codiPublic && codiPublicParsed.value) {
+        updates.codiPublic = codiPublicParsed.value;
+      }
 
       if (pareIdParsed.value !== undefined && pareIdParsed.value !== null) {
         if (pareIdParsed.value === id) {
@@ -686,6 +694,8 @@ app.patch("/elements/:id", async (c) => {
 
 // DELETE /api/sig/elements/:id — Esborra un element
 // Els fills queden orfes (pare_id = NULL) gràcies a ON DELETE SET NULL.
+// Si l'element és la geometria principal d'algun producte, els productes
+// associats s'esborren també per evitar rutes òrfenes al Planificador.
 app.delete("/elements/:id", async (c) => {
   const id = parseId(c.req.param("id"));
   if (id === null) {
@@ -693,13 +703,35 @@ app.delete("/elements/:id", async (c) => {
   }
 
   try {
-    const [deleted] = await db.delete(elements).where(eq(elements.id, id))
-      .returning();
-    if (!deleted) {
+    const result = await db.transaction(async (tx) => {
+      const productesAssociats = await tx
+        .select({ id: productes.id })
+        .from(productes)
+        .where(eq(productes.geometriaPrincipalId, id));
+
+      if (productesAssociats.length > 0) {
+        await tx
+          .delete(productes)
+          .where(eq(productes.geometriaPrincipalId, id));
+      }
+
+      const [deleted] = await tx
+        .delete(elements)
+        .where(eq(elements.id, id))
+        .returning();
+
+      return { deleted, productesEsborrats: productesAssociats.length };
+    });
+
+    if (!result.deleted) {
       return c.json({ error: "Element no trobat" }, 404);
     }
 
-    return c.json({ message: "Element esborrat", element: deleted });
+    return c.json({
+      message: "Element esborrat",
+      element: result.deleted,
+      productesEsborrats: result.productesEsborrats,
+    });
   } catch (err) {
     if (isForeignKeyViolation(err)) {
       return c.json({
