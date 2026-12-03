@@ -189,7 +189,23 @@
       de geometries amb un botó explícit per esborrar-ne una de concreta,
       redibuixant la resta al mapa.
 
-## 5. Idees Pendents / Properes Fites
+## 5. Preparació per a Cloudflare
+
+- **Objectiu:** deixar el projecte a punt per a una futura migració de Deno a
+  Cloudflare Workers (prevista per al 2027).
+- **Accés centralitzat a l'entorn:** totes les variables de l'API es llegeixen
+  des de `api-server/src/config.ts`. Cap altre fitxer ha de fer servir
+  `Deno.env` directament. Això inclou `DATABASE_URL`, `PORT` i
+  `CORS_ORIGINS` (llista separada per comes), amb valors per defecte sensats.
+- **Punt únic de canvi:** quan es faci la migració, només caldrà modificar
+  `config.ts` perquè llegeixi les variables de l'objecte `env` del Worker en
+  lloc de `Deno.env`; la resta de l'API continuarà important el mateix objecte
+  `config`.
+- **Frontend:** el `dashboard-viatges` no consulta variables d'entorn del
+  servidor. Si en el futur en necessita, tindrà el seu propi `config.ts` amb les
+  variables de Fresh/Vite.
+
+## 6. Idees Pendents / Properes Fites
 
 - [ ] Automatitzar el Codi Públic (generar l'ID de 8 dígits automàticament).
 - [ ] Afegir dibuix de polígons i línies al mapa de Leaflet (no només punts).

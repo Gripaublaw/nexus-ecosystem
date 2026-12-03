@@ -5,6 +5,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
+import { config } from "./config.ts";
 import appsRouter from "./routes/apps.ts";
 import usuarisRouter from "./routes/usuaris.ts";
 import sigRouter from "./routes/sig.ts";
@@ -20,11 +21,7 @@ app.use("*", logger());
 app.use(
   "*",
   cors({
-    origin: [
-      "http://localhost:3000",
-      "http://localhost:5173",
-      "http://localhost:8000",
-    ],
+    origin: config.CORS_ORIGINS,
     allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowHeaders: ["Content-Type", "Authorization"],
   }),
@@ -46,8 +43,8 @@ app.route("/api/sig", sigRouter);
 app.route("/api/fonts-dades", fontsDadesRouter);
 app.route("/api/productes", productesRouter);
 
-// Llegeix el port del .env
-const port = Number(Deno.env.get("PORT") ?? "8000");
+// Port de l'API des de la configuració centralitzada
+const port = config.PORT;
 
 console.log(`🚀 Servidor Hono arrencant al port ${port}...`);
 console.log(`📍 API: http://localhost:${port}`);

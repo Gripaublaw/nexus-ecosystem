@@ -3,6 +3,7 @@
 // i com connectar-se a PostgreSQL.
 
 import { defineConfig } from "drizzle-kit";
+import { config } from "./src/config.ts";
 
 export default defineConfig({
   schema: ["./src/db/schema.ts", "./src/db/schema-sig.ts"],
@@ -21,6 +22,6 @@ export default defineConfig({
     "imatges",
   ],
   dbCredentials: {
-    url: Deno.env.get("DATABASE_URL")!,
+    url: config.DATABASE_URL,
   },
 });

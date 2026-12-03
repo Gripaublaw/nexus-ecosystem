@@ -5,11 +5,12 @@
 
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { config } from "../config.ts";
 import * as schema from "./schema.ts";
 import * as schemaSig from "./schema-sig.ts";
 
-// Llegeix la URL de connexió del .env
-const databaseUrl = Deno.env.get("DATABASE_URL");
+// Llegeix la URL de connexió des de la configuració centralitzada.
+const databaseUrl = config.DATABASE_URL;
 
 if (!databaseUrl) {
   throw new Error("Falta la variable DATABASE_URL. Comprova el fitxer .env");
