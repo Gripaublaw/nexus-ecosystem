@@ -1,14 +1,14 @@
 // src/lib/codi-public.ts
 // Generació del codi públic semàntic dels elements/productes.
 //
-// Format: 8 caràcters alfanumèrics sense guions.
-//   [1]   categoria principal: P (producte), E (element), S (servei),
-//         R (regió), C (capa)
-//   [2-3] tipus específic en dues lletres (RU, CA, RE, CO...)
-//   [4-8] identificador únic de 5 caràcters
+// Format: 8 dígits.
+//   [1]   categoria: 1 Zona, 2 Patrimoni, 3 Servei, 4 Producte
+//   [2-3] subtipus (01 Castell, 02 Comarca, ...)
+//   [4-8] comptador seqüencial dins de la categoria (00001...)
+//
+// Exemples: 20100001 (primer castell), 10200001 (primera comarca).
 
-import { eq } from "drizzle-orm";
-import { db } from "../db/client.ts";
+import { sql, type SQL } from "drizzle-orm";
 import { elements } from "../db/schema-sig.ts";
 
 export interface CodiPublicData {
@@ -18,34 +18,80 @@ export interface CodiPublicData {
   nom?: string | null;
 }
 
-const MAX_ATTEMPTS = 50;
-const UNIQUE_LENGTH = 5;
-const ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+type CategoryKey = "zona" | "patrimoni" | "servei" | "producte";
 
-const TYPE_RULES: { pattern: RegExp; code: string }[] = [
-  { pattern: /restaurant|restauraci/, code: "RE" },
-  { pattern: /hotel|hostal|allotjament|alojamiento/, code: "HO" },
-  { pattern: /lloguer|lloguer|apartament|apartamento|alquiler/, code: "LL" },
-  { pattern: /castell|castillo/, code: "CA" },
-  { pattern: /esglesia|iglesia|ermita|monestir|monasterio/, code: "ES" },
-  { pattern: /museu|museo/, code: "MS" },
-  { pattern: /ruta/, code: "RU" },
-  { pattern: /comarca/, code: "CO" },
-  { pattern: /municipi|municipio/, code: "MU" },
-  { pattern: /conca|cuenca/, code: "CN" },
-  { pattern: /provincia/, code: "PV" },
-  { pattern: /pais/, code: "PS" },
-  { pattern: /regio|region/, code: "RG" },
-  { pattern: /zona/, code: "ZO" },
-  { pattern: /capa/, code: "CP" },
-  { pattern: /patrimoni|patrimonio|heritage/, code: "PA" },
-  { pattern: /servei|servicio|service/, code: "SV" },
-  { pattern: /producte|producto|product/, code: "PR" },
-  { pattern: /element/, code: "EL" },
-];
+interface SubtypeRule {
+  pattern: RegExp;
+  code: string;
+}
+
+interface CategoryConfig {
+  prefix: string;
+  defaultSubtype: string;
+  subtypes: SubtypeRule[];
+}
+
+interface SqlExecutor {
+  execute: (query: SQL) => unknown;
+}
+
+const CATEGORY_CONFIG: Record<CategoryKey, CategoryConfig> = {
+  zona: {
+    prefix: "1",
+    defaultSubtype: "01",
+    subtypes: [
+      { pattern: /comarca/, code: "02" },
+      { pattern: /municipi|municipio/, code: "03" },
+      { pattern: /provincia/, code: "04" },
+      { pattern: /pais|paisos/, code: "05" },
+      { pattern: /conca|cuenca/, code: "06" },
+      { pattern: /regio|region/, code: "07" },
+      { pattern: /parc|natural/, code: "08" },
+      { pattern: /zona|territori/, code: "01" },
+    ],
+  },
+  patrimoni: {
+    prefix: "2",
+    defaultSubtype: "01",
+    subtypes: [
+      { pattern: /castell|castillo/, code: "01" },
+      { pattern: /cala|cove/, code: "02" },
+      { pattern: /esglesia|iglesia|ermita|monestir|monasterio/, code: "03" },
+      { pattern: /museu|museo/, code: "04" },
+      { pattern: /jaciment|yacimiento/, code: "05" },
+      { pattern: /monument/, code: "06" },
+      { pattern: /torre/, code: "07" },
+      { pattern: /pont|puente/, code: "08" },
+    ],
+  },
+  servei: {
+    prefix: "3",
+    defaultSubtype: "01",
+    subtypes: [
+      { pattern: /restaurant|restauracio/, code: "01" },
+      { pattern: /hotel|hostal|allotjament|alojamiento/, code: "02" },
+      { pattern: /lloguer|apartament|alquiler/, code: "03" },
+      { pattern: /activitat|experiencia/, code: "04" },
+      { pattern: /transport/, code: "05" },
+      { pattern: /servei|servicio/, code: "01" },
+    ],
+  },
+  producte: {
+    prefix: "4",
+    defaultSubtype: "01",
+    subtypes: [
+      { pattern: /ruta/, code: "01" },
+      { pattern: /experiencia/, code: "02" },
+      { pattern: /paquet/, code: "03" },
+      { pattern: /producte|producto/, code: "01" },
+    ],
+  },
+};
 
 const PROPERTY_TYPE_KEYS = [
   "tipus",
+  "tipus_zona",
+  "tipusZona",
   "tipus_servei",
   "tipusServei",
   "subtipus",
@@ -60,14 +106,23 @@ function normalize(value: string): string {
   return value
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
+    .toLowerCase()
+    .trim();
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function candidates(data: CodiPublicData): string[] {
+function resolveCategoryKey(categoria: string | null | undefined): CategoryKey {
+  const value = normalize(categoria ?? "");
+  if (value === "patrimoni" || value === "patrimonio") return "patrimoni";
+  if (value === "servei" || value === "servicio") return "servei";
+  if (value === "producte" || value === "producto") return "producte";
+  return "zona";
+}
+
+function candidateValues(data: CodiPublicData): string[] {
   const values: string[] = [];
   if (isRecord(data.propietats)) {
     for (const key of PROPERTY_TYPE_KEYS) {
@@ -81,66 +136,61 @@ function candidates(data: CodiPublicData): string[] {
   return values;
 }
 
-function lettersFrom(value: string): string {
-  const clean = normalize(value).replace(/[^a-z]/g, "");
-  if (clean.length === 0) return "";
-  return clean.slice(0, 2).toUpperCase().padEnd(2, "X");
-}
-
-export function prefixForCategoria(data: CodiPublicData): string {
-  const categoria = normalize(data.categoria ?? "").trim();
-  if (categoria === "producte") return "P";
-  if (categoria === "servei") return "S";
-  if (categoria === "regio") return "R";
-  if (categoria === "capa") return "C";
-  return "E";
-}
-
-export function tipusSpecificForData(data: CodiPublicData): string {
-  for (const candidate of candidates(data)) {
-    const normalized = normalize(candidate);
-    const rule = TYPE_RULES.find(({ pattern }) => pattern.test(normalized));
+function resolveSubtype(category: CategoryKey, data: CodiPublicData): string {
+  const config = CATEGORY_CONFIG[category];
+  for (const candidate of candidateValues(data)) {
+    const value = normalize(candidate);
+    const rule = config.subtypes.find(({ pattern }) => pattern.test(value));
     if (rule) return rule.code;
   }
-
-  const fallback = lettersFrom(data.categoriaProducte ?? "") ||
-    lettersFrom(data.categoria ?? "");
-  return fallback || "GE";
+  return config.defaultSubtype;
 }
 
-export function composeCodiPublic(data: CodiPublicData, uniqueId: string): string {
-  const prefix = prefixForCategoria(data);
-  const tipus = tipusSpecificForData(data);
-  const unique = uniqueId.toUpperCase().replace(/[^0-9A-Z]/g, "")
-    .padStart(UNIQUE_LENGTH, "0")
-    .slice(-UNIQUE_LENGTH);
-  return `${prefix}${tipus}${unique}`;
-}
-
-function randomUniqueId(): string {
-  const bytes = new Uint8Array(UNIQUE_LENGTH);
-  crypto.getRandomValues(bytes);
-  let id = "";
-  for (const byte of bytes) {
-    id += ALPHABET[byte % ALPHABET.length];
-  }
-  return id;
-}
-
-async function codiExists(codi: string): Promise<boolean> {
-  const [row] = await db
-    .select({ id: elements.id })
-    .from(elements)
-    .where(eq(elements.codiPublic, codi))
-    .limit(1);
-  return row !== undefined;
-}
-
-export async function generateCodiPublic(data: CodiPublicData): Promise<string> {
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const codi = composeCodiPublic(data, randomUniqueId());
-    if (!(await codiExists(codi))) return codi;
+export function composeCodiPublic(
+  data: CodiPublicData,
+  counter: number,
+): string {
+  if (!Number.isInteger(counter) || counter < 1 || counter > 99999) {
+    throw new Error("El comptador del codi públic ha d'estar entre 1 i 99999");
   }
 
-  throw new Error("No s'ha pogut generar un codi públic únic");
+  const category = resolveCategoryKey(data.categoria);
+  const config = CATEGORY_CONFIG[category];
+  const subtype = resolveSubtype(category, data);
+  const suffix = String(counter).padStart(5, "0");
+
+  return `${config.prefix}${subtype}${suffix}`;
+}
+
+function rowCounter(result: unknown): number {
+  const rows = result as Array<{ max_counter?: number | string | null }>;
+  return Number(rows[0]?.max_counter ?? 0);
+}
+
+/**
+ * Genera el següent codi públic dins de la categoria.
+ *
+ * S'ha de cridar dins d'una transacció: el lock d'assessor evita que dues
+ * peticions concurrents calculin el mateix comptador.
+ */
+export async function generateCodiPublic(
+  data: CodiPublicData,
+  executor: SqlExecutor,
+): Promise<string> {
+  await executor.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtext('elements_codi_public'))`,
+  );
+
+  const category = resolveCategoryKey(data.categoria);
+  const prefix = CATEGORY_CONFIG[category].prefix;
+  const pattern = `^${prefix}[0-9]{7}$`;
+
+  const result = await executor.execute(
+    sql`SELECT COALESCE(MAX(SUBSTRING(${elements.codiPublic} FROM 4 FOR 5)::int), 0) AS max_counter
+        FROM ${elements}
+        WHERE ${elements.codiPublic} ~ ${pattern}`,
+  );
+
+  const nextCounter = rowCounter(await result) + 1;
+  return composeCodiPublic(data, nextCounter);
 }

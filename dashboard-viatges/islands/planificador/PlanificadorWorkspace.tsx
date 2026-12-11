@@ -16,6 +16,7 @@ import { Icon } from "../../components/Icon.tsx";
 import {
   createProducte,
   type ElementDetail,
+  type ElementRow,
   errorKey,
   getElementWithGeometry,
   getProducte,
@@ -220,6 +221,7 @@ function layerToGeometry(
 
 export interface PlanificadorWorkspaceProps {
   initialElements: ElementDetail[];
+  initialZones?: ElementRow[];
   initialProductes: ProducteRow[];
   focusElementId?: number | null;
   error?: TranslationKey | null;
@@ -228,6 +230,7 @@ export interface PlanificadorWorkspaceProps {
 
 interface EditSnapshot {
   nom: string;
+  zonaId: number | null;
   elements: ElementDetail[];
   geometries: WktGeometry[];
 }
@@ -235,6 +238,7 @@ interface EditSnapshot {
 export default function PlanificadorWorkspace(
   {
     initialElements,
+    initialZones,
     initialProductes,
     focusElementId = null,
     error: loadError,
@@ -250,6 +254,7 @@ export default function PlanificadorWorkspace(
   const productes = useSignal<ProducteRow[]>(initialProductes);
   const searchQuery = useSignal("");
   const routeName = useSignal("");
+  const zonaId = useSignal<number | null>(null);
   const creating = useSignal(false);
   const editingRouteId = useSignal<number | null>(null);
   const saving = useSignal(false);
@@ -262,6 +267,11 @@ export default function PlanificadorWorkspace(
   const activeRouteId = useSignal<number | null>(null);
   const activeElementId = useSignal<number | null>(null);
   const sidebarCollapsed = useSignal(false);
+
+  const zones = (initialZones ?? initialElements)
+    .filter((element) => element.categoria === "zona")
+    .slice()
+    .sort((a, b) => a.nom.localeCompare(b.nom));
 
   useEffect(() => {
     const container = mapContainer.current;
@@ -474,6 +484,7 @@ export default function PlanificadorWorkspace(
     selectedElements.value = snapshot.elements;
     drawnGeometries.value = snapshot.geometries;
     routeName.value = snapshot.nom;
+    zonaId.value = snapshot.zonaId;
     saveNotice.value = null;
     saveError.value = null;
     editingRouteId.value = null;
@@ -517,6 +528,7 @@ export default function PlanificadorWorkspace(
           nom,
           categoriaProducte: "ruta",
           geometries,
+          zonaId: zonaId.value,
           relacions,
         });
 
@@ -526,6 +538,7 @@ export default function PlanificadorWorkspace(
         );
         activeRouteId.value = updated.id;
         routeName.value = updated.nom;
+        zonaId.value = updated.zonaId;
         editingRouteId.value = null;
         editSnapshot.value = null;
         creating.value = false;
@@ -536,6 +549,7 @@ export default function PlanificadorWorkspace(
           preu: 0,
           durada: 60,
           categoriaProducte: "ruta",
+          zonaId: zonaId.value,
           relacions,
         });
 
@@ -543,6 +557,7 @@ export default function PlanificadorWorkspace(
         productes.value = [created, ...productes.value];
         activeRouteId.value = created.id;
         routeName.value = created.nom;
+        zonaId.value = created.zonaId;
         editSnapshot.value = null;
         creating.value = false;
       }
@@ -562,6 +577,7 @@ export default function PlanificadorWorkspace(
     selectedElements.value = [];
     searchQuery.value = "";
     routeName.value = "";
+    zonaId.value = null;
     drawnGeometries.value = [];
     editSnapshot.value = null;
     saveNotice.value = null;
@@ -713,6 +729,7 @@ export default function PlanificadorWorkspace(
 
       const snapshot: EditSnapshot = {
         nom: detail.nom,
+        zonaId: detail.zonaId,
         elements,
         geometries,
       };
@@ -723,6 +740,7 @@ export default function PlanificadorWorkspace(
       editingRouteId.value = routeId;
       activeRouteId.value = routeId;
       routeName.value = detail.nom;
+      zonaId.value = detail.zonaId;
       selectedElements.value = elements;
       drawnGeometries.value = geometries;
 
@@ -852,6 +870,32 @@ export default function PlanificadorWorkspace(
                       routeName.value = event.currentTarget.value}
                     class={inputClass(false)}
                   />
+                </Field>
+              )}
+
+              {creating.value && (
+                <Field
+                  label={t(current, "planificador.zona")}
+                  hint={t(current, "planificador.zonaHint")}
+                >
+                  <select
+                    name="zona_id"
+                    value={zonaId.value ?? ""}
+                    onChange={(event) => {
+                      const value = event.currentTarget.value;
+                      zonaId.value = value ? Number(value) : null;
+                    }}
+                    class={inputClass(false)}
+                  >
+                    <option value="">
+                      {t(current, "planificador.zonaNone")}
+                    </option>
+                    {zones.map((zona) => (
+                      <option key={zona.id} value={zona.id}>
+                        {zona.nom}
+                      </option>
+                    ))}
+                  </select>
                 </Field>
               )}
 

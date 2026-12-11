@@ -63,6 +63,7 @@ export interface ElementRow {
   descripcio: string | null;
   article: string | null;
   imatgePrincipalUrl: string | null;
+  propietats?: Record<string, unknown>;
 }
 
 export interface ElementDetail extends ElementRow {
@@ -86,6 +87,7 @@ interface ApiElement {
   descripcio: string | null;
   article: string | null;
   imatgePrincipalUrl: string | null;
+  propietats?: Record<string, unknown> | null;
 }
 
 interface ApiElementDetail extends ApiElement {
@@ -102,6 +104,7 @@ function adaptElement(raw: ApiElement): ElementRow {
     descripcio: raw.descripcio ?? null,
     article: raw.article ?? null,
     imatgePrincipalUrl: raw.imatgePrincipalUrl ?? null,
+    propietats: raw.propietats ?? {},
   };
 }
 
@@ -271,6 +274,8 @@ export interface ProducteRow {
   /** Array de geometries WKT de la ruta (línies, polígons, punts...). */
   geometries: string[];
   geometriaPrincipalId: number | null;
+  /** Zona principal (element de categoria `zona`) a la qual pertany. */
+  zonaId: number | null;
   createdAt: string;
   updatedAt: string;
   relacions?: ProducteRelacio[];
@@ -293,11 +298,22 @@ export interface ProducteInput {
   /** Array de geometries WKT de la ruta; substitueix el model d'una sola geometria. */
   geometries?: string[];
   geometriaPrincipalId?: number | null;
+  /** Zona principal a la qual pertany el producte. */
+  zonaId?: number | null;
   relacions?: ProducteRelacioInput[];
 }
 
-export async function listProductes(): Promise<ProducteRow[]> {
-  return await request<ProducteRow[]>(ENDPOINTS.productes);
+export async function listProductes(
+  options: { zonaId?: number } = {},
+): Promise<ProducteRow[]> {
+  const params = new URLSearchParams();
+  if (options.zonaId !== undefined) {
+    params.set("zona_id", String(options.zonaId));
+  }
+  const query = params.toString();
+  return await request<ProducteRow[]>(
+    `${ENDPOINTS.productes}${query ? `?${query}` : ""}`,
+  );
 }
 
 export async function getProducte(id: number): Promise<ProducteRow> {

@@ -115,6 +115,13 @@ export const productes = pgTable(
       () => elements.id,
       { onDelete: "set null" },
     ),
+    /**
+     * Zona principal a la qual pertany el producte. És un element de
+     * categoria `zona`; s'usa per agrupar les rutes a la web pública.
+     */
+    zonaId: integer("zona_id").references(() => elements.id, {
+      onDelete: "set null",
+    }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
@@ -123,6 +130,7 @@ export const productes = pgTable(
       geometriaPrincipalIdIdx: index(
         "productes_geometria_principal_id_idx",
       ).on(table.geometriaPrincipalId),
+      zonaIdIdx: index("productes_zona_id_idx").on(table.zonaId),
       categoriaProducteIdx: index("productes_categoria_producte_idx").on(
         table.categoriaProducte,
       ),

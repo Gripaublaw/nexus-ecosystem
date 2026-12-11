@@ -311,6 +311,18 @@ export const translations = {
     ca: "Aquest nom es farà servir a la fitxa pública de la ruta.",
     en: "This name will be used on the public route page.",
   },
+  "planificador.zona": {
+    ca: "Zona principal",
+    en: "Main area",
+  },
+  "planificador.zonaNone": {
+    ca: "Sense zona assignada",
+    en: "No area assigned",
+  },
+  "planificador.zonaHint": {
+    ca: "Agrupa la ruta dins d'un territori a la web pública.",
+    en: "Groups the route under a territory on the public site.",
+  },
   "planificador.elements": {
     ca: "Elements de la ruta",
     en: "Route elements",

@@ -3,7 +3,9 @@ import { ViatgesShell } from "../../components/ViatgesShell.tsx";
 import PlanificadorWorkspace from "../../islands/planificador/PlanificadorWorkspace.tsx";
 import {
   type ElementDetail,
+  type ElementRow,
   errorKey,
+  listElements,
   listElementsWithGeometry,
   listProductes,
   type ProducteRow,
@@ -12,6 +14,7 @@ import type { TranslationKey } from "../../lib/i18n.ts";
 
 export default define.page(async function Planificador(ctx) {
   let elements: ElementDetail[] = [];
+  let zones: ElementRow[] = [];
   let error: TranslationKey | null = null;
   let productes: ProducteRow[] = [];
   let productesError: TranslationKey | null = null;
@@ -20,6 +23,12 @@ export default define.page(async function Planificador(ctx) {
     elements = await listElementsWithGeometry(200);
   } catch (err) {
     error = errorKey(err);
+  }
+
+  try {
+    zones = (await listElements({ categoria: "zona", pageSize: 200 })).rows;
+  } catch {
+    zones = [];
   }
 
   try {
@@ -43,6 +52,7 @@ export default define.page(async function Planificador(ctx) {
     >
       <PlanificadorWorkspace
         initialElements={elements}
+        initialZones={zones}
         initialProductes={productes}
         focusElementId={focusElementId}
         error={error}

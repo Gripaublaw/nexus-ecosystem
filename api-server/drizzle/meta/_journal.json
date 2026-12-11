@@ -64,6 +64,13 @@
       "when": 1796300000000,
       "tag": "0008_cleanup_orphan_productes",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796833631597,
+      "tag": "0010_bitter_blue_marvel",
+      "breakpoints": true
     }
   ]
 }

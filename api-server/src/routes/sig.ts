@@ -451,16 +451,24 @@ app.post("/elements", async (c) => {
     values.estat = estat;
   }
 
-  values.codiPublic = codiPublicParsed.value
-    ? codiPublicParsed.value
-    : await generateCodiPublic({
-      categoria,
-      propietats: values.propietats,
-      nom,
+  try {
+    const newElement = await db.transaction(async (tx) => {
+      const codiPublic = codiPublicParsed.value
+        ? codiPublicParsed.value
+        : await generateCodiPublic({
+          categoria,
+          propietats: values.propietats,
+          nom,
+        }, tx);
+
+      const [created] = await tx
+        .insert(elements)
+        .values({ ...values, codiPublic })
+        .returning();
+
+      return created;
     });
 
-  try {
-    const [newElement] = await db.insert(elements).values(values).returning();
     return c.json(newElement, 201);
   } catch (err) {
     if (isUniqueViolation(err)) {

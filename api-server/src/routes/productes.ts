@@ -14,8 +14,11 @@ import {
   relacions,
 } from "../db/schema.ts";
 import { elements } from "../db/schema-sig.ts";
+import { generateCodiPublic } from "../lib/codi-public.ts";
 
 const app = new Hono();
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 const MAX_INT4 = 2_147_483_647;
 const MAX_CATEGORIA_LENGTH = 50;
@@ -229,6 +232,70 @@ function buildRelacions(
   }));
 }
 
+/**
+ * Tria una geometria per a l'element `producte` associat a la ruta.
+ *
+ * Prioritat: geometria solta, primera geometria del JSONB, primera relació.
+ * Si la ruta encara no té cap traçat, s'usa `POINT EMPTY` perquè l'element
+ * existeixi igualment a la llista d'Elements.
+ */
+async function resolveProductElementGeometry(
+  tx: Tx,
+  options: {
+    geometria?: string | null;
+    geometries?: string[];
+    relacions: RelacioInput[];
+  },
+): Promise<string> {
+  if (options.geometria) return options.geometria;
+  if (options.geometries && options.geometries.length > 0) {
+    return options.geometries[0];
+  }
+
+  if (options.relacions.length > 0) {
+    const [row] = await tx
+      .select({
+        geometria: sql<string | null>`ST_AsText(${elements.geometria})`,
+      })
+      .from(elements)
+      .where(eq(elements.id, options.relacions[0].elementId));
+
+    if (row?.geometria) return row.geometria;
+  }
+
+  return "POINT EMPTY";
+}
+
+async function createProductElement(
+  tx: Tx,
+  options: {
+    nom: string;
+    categoriaProducte?: string | null;
+    geometria?: string | null;
+    geometries?: string[];
+    relacions: RelacioInput[];
+  },
+): Promise<number> {
+  const geometria = await resolveProductElementGeometry(tx, options);
+  const codiPublic = await generateCodiPublic({
+    categoria: "producte",
+    categoriaProducte: options.categoriaProducte,
+    nom: options.nom,
+  }, tx);
+
+  const [element] = await tx
+    .insert(elements)
+    .values({
+      nom: options.nom,
+      geometria,
+      categoria: "producte",
+      codiPublic,
+    })
+    .returning({ id: elements.id });
+
+  return element.id;
+}
+
 async function findProducteWithRelacions(id: number) {
   const [producte] = await db.select().from(productes).where(
     eq(productes.id, id),
@@ -248,23 +315,36 @@ async function findProducteWithRelacions(id: number) {
 // S'exclouen els noms buits o "Nova Ruta" i els productes sense cap relació
 // ni geometria principal, per no mostrar esborranys de proves al Planificador.
 app.get("/", async (c) => {
+  const zonaIdParam = c.req.query("zona_id");
+  let zonaId: number | null = null;
+  if (zonaIdParam !== undefined) {
+    zonaId = parseId(zonaIdParam);
+    if (zonaId === null) {
+      return c.json({ error: "Paràmetre 'zona_id' invàlid" }, 400);
+    }
+  }
+
+  const conditions = [
+    sql`trim(${productes.nom}) <> ''`,
+    sql`lower(trim(${productes.nom})) <> 'nova ruta'`,
+    or(
+      isNotNull(productes.geometriaPrincipalId),
+      isNotNull(productes.zonaId),
+      sql`jsonb_array_length(${productes.geometries}) > 0`,
+      sql`exists (
+        select 1 from ${relacions}
+        where ${relacions.producteId} = ${productes.id}
+      )`,
+    ),
+  ];
+  if (zonaId !== null) {
+    conditions.push(eq(productes.zonaId, zonaId));
+  }
+
   const rows = await db
     .select()
     .from(productes)
-    .where(
-      and(
-        sql`trim(${productes.nom}) <> ''`,
-        sql`lower(trim(${productes.nom})) <> 'nova ruta'`,
-        or(
-          isNotNull(productes.geometriaPrincipalId),
-          sql`jsonb_array_length(${productes.geometries}) > 0`,
-          sql`exists (
-            select 1 from ${relacions}
-            where ${relacions.producteId} = ${productes.id}
-          )`,
-        ),
-      ),
-    )
+    .where(and(...conditions))
     .orderBy(asc(productes.id));
 
   return c.json(rows);
@@ -345,6 +425,13 @@ app.post("/", async (c) => {
     }, 400);
   }
 
+  const zonaId = parseOptionalId(readField(body, "zonaId", "zona_id"));
+  if (!zonaId.ok) {
+    return c.json({
+      error: "El camp 'zona_id' ha de ser un ID vàlid o null",
+    }, 400);
+  }
+
   const geometria = parseOptionalText(readField(body, "geometria"));
   if (!geometria.ok) {
     return c.json({
@@ -376,47 +463,30 @@ app.post("/", async (c) => {
   if (geometriaPrincipalId.value !== undefined) {
     values.geometriaPrincipalId = geometriaPrincipalId.value;
   }
+  if (zonaId.value !== undefined) {
+    values.zonaId = zonaId.value;
+  }
   if (geometries.value !== undefined) {
     values.geometries = geometries.value;
   }
 
   try {
     const created = await db.transaction(async (tx) => {
+      const relacionsInput = relacionsParsed.value ?? [];
       let productValues: NewProducte = values;
 
-      if (geometria.value) {
-        const [element] = await tx
-          .insert(elements)
-          .values({
-            nom,
-            geometria: geometria.value,
-            categoria: "producte",
-          })
-          .returning({ id: elements.id });
+      if ((productValues.geometriaPrincipalId ?? null) === null) {
+        const elementId = await createProductElement(tx, {
+          nom,
+          categoriaProducte: values.categoriaProducte,
+          geometria: geometria.value,
+          geometries: geometries.value,
+          relacions: relacionsInput,
+        });
 
         productValues = {
           ...values,
-          geometriaPrincipalId: element.id,
-        };
-      } else if (
-        (productValues.geometriaPrincipalId ?? null) === null &&
-        (geometries.value?.length ?? 0) > 0
-      ) {
-        // Els productes amb geometries al JSONB també necessiten un element
-        // geogràfic per aparèixer a la llista d'Elements. Fem servir la
-        // primera geometria com a geometria principal de l'element.
-        const [element] = await tx
-          .insert(elements)
-          .values({
-            nom,
-            geometria: geometries.value![0],
-            categoria: "producte",
-          })
-          .returning({ id: elements.id });
-
-        productValues = {
-          ...values,
-          geometriaPrincipalId: element.id,
+          geometriaPrincipalId: elementId,
         };
       }
 
@@ -426,7 +496,6 @@ app.post("/", async (c) => {
         .returning();
 
       let files: Relacio[] = [];
-      const relacionsInput = relacionsParsed.value ?? [];
       if (relacionsInput.length > 0) {
         files = await tx
           .insert(relacions)
@@ -532,6 +601,16 @@ app.patch("/:id", async (c) => {
     updates.geometriaPrincipalId = geometriaPrincipalId.value;
   }
 
+  const zonaId = parseOptionalId(readField(body, "zonaId", "zona_id"));
+  if (!zonaId.ok) {
+    return c.json({
+      error: "El camp 'zona_id' ha de ser un ID vàlid o null",
+    }, 400);
+  }
+  if (zonaId.value !== undefined) {
+    updates.zonaId = zonaId.value;
+  }
+
   const geometries = parseGeometries(readField(body, "geometries"));
   if (!geometries.ok) {
     return c.json({
@@ -563,22 +642,31 @@ app.patch("/:id", async (c) => {
         ? geometries.value
         : producte.geometries ?? [];
 
-      if (
-        producte.geometriaPrincipalId === null &&
-        finalGeometries.length > 0
-      ) {
-        const [element] = await tx
-          .insert(elements)
-          .values({
-            nom: producte.nom,
-            geometria: finalGeometries[0],
-            categoria: "producte",
-          })
-          .returning({ id: elements.id });
+      if (producte.geometriaPrincipalId === null) {
+        let geometryRelacions = relacionsParsed.value;
+        if (geometryRelacions === undefined) {
+          const existing = await tx
+            .select()
+            .from(relacions)
+            .where(eq(relacions.producteId, id))
+            .orderBy(asc(relacions.ordre), asc(relacions.id));
+          geometryRelacions = existing.map((relacio) => ({
+            elementId: relacio.elementId,
+            ordre: relacio.ordre,
+            rol: relacio.rol,
+          }));
+        }
+
+        const elementId = await createProductElement(tx, {
+          nom: producte.nom,
+          categoriaProducte: producte.categoriaProducte,
+          geometries: finalGeometries,
+          relacions: geometryRelacions,
+        });
 
         producte = (await tx
           .update(productes)
-          .set({ geometriaPrincipalId: element.id })
+          .set({ geometriaPrincipalId: elementId })
           .where(eq(productes.id, id))
           .returning())[0];
       }
